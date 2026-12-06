@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amarelo">#FFC400</color>
+    <color name="amarelo_dark">#E0A800</color>
+    <color name="amarelo_soft">#FFF0B8</color>
+    <color name="amarelo_ghost">#FFF8DF</color>
+    <color name="cream">#FFFBF2</color>
+    <color name="cream_dark">#F5EEDC</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="ink">#1C1B17</color>
+    <color name="ink_soft">#615D51</color>
+    <color name="ink_faint">#918B7A</color>
+    <color name="line">#E9E2CF</color>
+    <color name="danger">#B3261E</color>
+    <color name="success">#2F6B3A</color>
+    <color name="accent_folder">#8A6500</color>
+    <color name="accent_image">#2E7D32</color>
+    <color name="accent_document">#1565C0</color>
+    <color name="accent_audio">#6A1B9A</color>
+    <color name="accent_other">#6D4C41</color>
+</resources>

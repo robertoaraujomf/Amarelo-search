@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.AmareloSearch" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/amarelo</item>
+        <item name="colorPrimaryVariant">@color/amarelo_dark</item>
+        <item name="colorOnPrimary">@color/ink</item>
+        <item name="colorSecondary">@color/ink</item>
+        <item name="colorSecondaryVariant">@color/ink</item>
+        <item name="colorOnSecondary">@color/amarelo</item>
+        <item name="colorSurface">@color/paper</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorError">@color/danger</item>
+        <item name="android:colorBackground">@color/cream</item>
+        <item name="android:statusBarColor">@color/amarelo</item>
+        <item name="android:navigationBarColor">@color/cream</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Amarelo.Dialog</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+
+    <style name="ThemeOverlay.Amarelo.Toolbar" parent="ThemeOverlay.MaterialComponents.Dark.ActionBar">
+        <item name="colorControlNormal">@color/ink</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/ink_soft</item>
+    </style>
+
+    <style name="ThemeOverlay.Amarelo.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorPrimary">@color/ink</item>
+        <item name="colorSecondary">@color/amarelo_dark</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+    </style>
+
+    <style name="Widget.Amarelo.CheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox">
+        <item name="android:textColor">@color/ink</item>
+        <item name="buttonTint">@color/checkbox_tint</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.Amarelo.Section" parent="TextAppearance.MaterialComponents.Subtitle2">
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

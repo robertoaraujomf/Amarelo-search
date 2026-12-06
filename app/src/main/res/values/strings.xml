@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Amarelo Search</string>
+    <string name="app_subtitle">Gerenciador de arquivos</string>
+    <string name="optimize_tree">Otimizar árvore de arquivos</string>
+    <string name="optimize_hint">Imagens, Documentos, Áudios e Outros conteúdos — sem duplicar arquivos.</string>
+    <string name="permission_title">Acesso aos seus arquivos</string>
+    <string name="permission_body">O Amarelo Search precisa de acesso a todos os arquivos para navegar, renomear, mover e excluir conteúdos. Nada é enviado para a internet.</string>
+    <string name="permission_button">Conceder acesso</string>
+    <string name="permission_hint">Você será levado às configurações do Android.</string>
+    <string name="new_folder">Nova pasta</string>
+    <string name="refresh">Atualizar</string>
+    <string name="search">Buscar</string>
+    <string name="about">Sobre</string>
+    <string name="storages">Armazenamentos</string>
+    <string name="empty_title">Nada por aqui</string>
+    <string name="empty_hint">Toque no botão + para criar uma pasta.</string>
+    <string name="no_results">Nenhum resultado</string>
+    <string name="no_results_hint">Tente outro termo de busca.</string>
+    <string name="selection_title">%1$d selecionado(s)</string>
+    <string name="rename">Renomear</string>
+    <string name="move">Mover</string>
+    <string name="delete">Excluir</string>
+    <string name="info">Detalhes</string>
+    <string name="cancel">Cancelar</string>
+    <string name="create">Criar</string>
+    <string name="save">Salvar</string>
+    <string name="restore_original">Restaurar local original</string>
+    <string name="move_here">Mover para esta pasta</string>
+    <string name="up">Acima</string>
+    <string name="cancel_search">Limpar busca</string>
+    <string name="close">Fechar</string>
+</resources>
