@@ -2,9 +2,12 @@ package com.amarelo.search
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import java.io.File
 import java.util.concurrent.Executors
 
 /**
@@ -38,6 +41,30 @@ object ThumbnailLoader {
     }
 
     private fun decode(path: String, targetPx: Int): Bitmap? {
+        // ImageDecoder understands modern formats (HEIC, AVIF, animated GIF/WebP) and
+        // lets the platform scale while decoding, so every image gets a thumbnail.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val source = ImageDecoder.createSource(File(path))
+                return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val width = info.size.width
+                    val height = info.size.height
+                    if (width > 0 && height > 0) {
+                        val scale = maxOf(
+                            1f,
+                            minOf(width.toFloat() / targetPx, height.toFloat() / targetPx)
+                        )
+                        decoder.setTargetSize(
+                            (width / scale).toInt().coerceAtLeast(1),
+                            (height / scale).toInt().coerceAtLeast(1)
+                        )
+                    }
+                }
+            } catch (_: Throwable) {
+                // Fall back to BitmapFactory for formats the platform decoder rejects.
+            }
+        }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null

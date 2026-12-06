@@ -15,6 +15,7 @@
     <color name="success">#2F6B3A</color>
     <color name="accent_folder">#8A6500</color>
     <color name="accent_image">#2E7D32</color>
+    <color name="accent_video">#00695C</color>
     <color name="accent_document">#1565C0</color>
     <color name="accent_audio">#6A1B9A</color>
     <color name="accent_other">#6D4C41</color>

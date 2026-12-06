@@ -218,6 +218,12 @@ class VirtualTree private constructor(
             }
 
             index.files.forEach { file ->
+                // "Outros conteúdos" must show only user content, never OS/app internals.
+                if (file.category == FileCategory.OTHER &&
+                    FileTypes.isSystemFile(file.path, file.name)
+                ) {
+                    return@forEach
+                }
                 val defaultDest = defaultDestination(file)
                 val override = moves[file.path]
                 val destination = if (override != null && folders.containsKey(override)) {

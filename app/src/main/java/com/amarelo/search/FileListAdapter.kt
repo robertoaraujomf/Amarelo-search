@@ -56,7 +56,7 @@ class FileListAdapter(
             binding.thumb.setImageDrawable(null)
             binding.thumb.visibility = View.GONE
             binding.thumb.tag = null
-            if (item.category == FileCategory.IMAGES && item.realPath != null) {
+            if (FileTypes.isImage(item.name) && item.realPath != null) {
                 val path = item.realPath
                 binding.thumb.tag = path
                 val target = (context.resources.displayMetrics.density * 72).toInt().coerceAtLeast(120)
@@ -107,6 +107,7 @@ class FileListAdapter(
             if (item.isFolder) return ContextCompat.getColor(context, R.color.accent_folder)
             return when (item.category) {
                 FileCategory.IMAGES -> ContextCompat.getColor(context, R.color.accent_image)
+                FileCategory.VIDEOS -> ContextCompat.getColor(context, R.color.accent_video)
                 FileCategory.DOCUMENTS -> ContextCompat.getColor(context, R.color.accent_document)
                 FileCategory.AUDIO -> ContextCompat.getColor(context, R.color.accent_audio)
                 FileCategory.OTHER, null -> ContextCompat.getColor(context, R.color.accent_other)

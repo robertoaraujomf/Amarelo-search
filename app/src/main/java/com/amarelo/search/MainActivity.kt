@@ -1215,8 +1215,10 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Amarelo Search 1.0.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
-                    "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Documentos, Áudios e Outros conteúdos.\n" +
+                    "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
+                    "• Todas as imagens aparecem com miniatura.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
+                    "• Arquivos de sistema são ocultados de Outros conteúdos.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
                     "• Mover dentro da árvore otimizada não altera o local original.\n" +
                     "• Renomear e excluir afetam o arquivo real nas duas árvores.\n\n" +

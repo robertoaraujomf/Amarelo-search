@@ -7,9 +7,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The four folders displayed by the optimized tree. */
+/** The five folders displayed by the optimized tree. */
 enum class FileCategory(val folderName: String) {
     IMAGES("Imagens"),
+    VIDEOS("Vídeos"),
     DOCUMENTS("Documentos"),
     AUDIO("Áudios"),
     OTHER("Outros conteúdos");
@@ -87,8 +88,14 @@ data class UiItem(
 
 object FileTypes {
     private val imageExtensions = setOf(
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif",
-        "tif", "tiff", "svg", "ico", "dng", "raw", "cr2", "nef", "arw", "orf", "rw2"
+        "jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "bmp", "heic", "heif",
+        "avif", "jxl", "tif", "tiff", "svg", "ico", "dng", "raw", "cr2", "nef",
+        "arw", "orf", "rw2", "tga", "psd"
+    )
+    private val videoExtensions = setOf(
+        "mp4", "m4v", "mkv", "webm", "avi", "mov", "wmv", "flv", "f4v", "mpeg",
+        "mpg", "mpe", "m2v", "m2ts", "mts", "ts", "vob", "ogv", "3g2", "3gpp",
+        "rm", "rmvb", "asf", "divx", "xvid", "mxf", "wtv"
     )
     private val documentExtensions = setOf(
         "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "text", "md",
@@ -136,15 +143,52 @@ object FileTypes {
     fun categoryOf(name: String, mime: String = mimeOf(name)): FileCategory {
         val ext = extensionOf(name)
         if (ext in imageExtensions) return FileCategory.IMAGES
+        if (ext in videoExtensions) return FileCategory.VIDEOS
         if (ext in documentExtensions) return FileCategory.DOCUMENTS
         if (ext in audioExtensions) return FileCategory.AUDIO
         return when {
             mime.startsWith("image/") -> FileCategory.IMAGES
+            mime.startsWith("video/") -> FileCategory.VIDEOS
             mime.startsWith("audio/") -> FileCategory.AUDIO
             mime == "application/pdf" -> FileCategory.DOCUMENTS
             mime.startsWith("text/") -> FileCategory.DOCUMENTS
             else -> FileCategory.OTHER
         }
+    }
+
+    fun isImage(name: String): Boolean =
+        extensionOf(name) in imageExtensions || mimeOf(name).startsWith("image/")
+
+    private val systemFileNames = setOf(
+        "thumbs.db", "ehthumbs.db", "desktop.ini", ".ds_store", ".directory",
+        ".nomedia", "autorun.inf", "boot.ini", "pagefile.sys", "hiberfil.sys",
+        "swapfile.sys", "ntuser.dat", "system.ini", "win.ini"
+    )
+
+    private val systemFileExtensions = setOf(
+        "tmp", "temp", "part", "crdownload", "download", "lock", "lck", "pid",
+        "sys", "dll", "so", "dylib", "db", "db-shm", "db-wal", "sqlite",
+        "sqlite3", "journal", "thumbdata", "thumbnails"
+    )
+
+    private val systemPathMarkers = listOf(
+        "/.thumbnails/", "/lost.dir/", "/lost+found/", "/system volume information/",
+        "/\$recycle.bin/", "/miui/.cache/", "/miui/backup/", "/.cache/"
+    )
+
+    /**
+     * Files created and managed by the operating system or by other apps. They are hidden
+     * from "Outros conteúdos" so the optimized tree shows only user content. Media inside
+     * Android/media (for example WhatsApp audios) is preserved.
+     */
+    fun isSystemFile(path: String, name: String): Boolean {
+        if (name.lowercase(Locale.ROOT) in systemFileNames) return true
+        if (extensionOf(name) in systemFileExtensions) return true
+        val normalized = path.lowercase(Locale.ROOT).replace('\\', '/')
+        if (normalized.contains("/android/") && !normalized.contains("/android/media/")) {
+            return true
+        }
+        return systemPathMarkers.any { normalized.contains(it) }
     }
 
     fun isArchive(name: String): Boolean = extensionOf(name) in archiveExtensions
@@ -201,6 +245,7 @@ object UiIcons {
     @DrawableRes
     fun forCategory(category: FileCategory): Int = when (category) {
         FileCategory.IMAGES -> R.drawable.ic_image
+        FileCategory.VIDEOS -> R.drawable.ic_video
         FileCategory.DOCUMENTS -> R.drawable.ic_document
         FileCategory.AUDIO -> R.drawable.ic_audio
         FileCategory.OTHER -> R.drawable.ic_archive
@@ -209,6 +254,7 @@ object UiIcons {
     @DrawableRes
     fun forFile(category: FileCategory, name: String): Int = when (category) {
         FileCategory.IMAGES -> R.drawable.ic_image
+        FileCategory.VIDEOS -> R.drawable.ic_video
         FileCategory.DOCUMENTS -> R.drawable.ic_document
         FileCategory.AUDIO -> R.drawable.ic_audio
         FileCategory.OTHER -> when {
