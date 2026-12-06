@@ -1,0 +1,21 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+
+# Signing material
+*.jks
+*.keystore
+keystore/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# APK staging (release artifacts are copied to dist/ and attached to a git tag)
+dist/*.apk
