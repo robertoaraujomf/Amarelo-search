@@ -158,6 +158,7 @@ class MainActivity : AppCompatActivity() {
         binding.grantButton.setOnClickListener { requestStorageAccess() }
         binding.fab.setOnClickListener { showNewFolderDialog() }
         binding.selectNonPhotos.setOnClickListener { selectNonPhotos() }
+        binding.deleteWebp.setOnClickListener { confirmDeleteWebp() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -338,7 +339,7 @@ class MainActivity : AppCompatActivity() {
                 binding.recycler.isVisible = false
                 binding.emptyView.isVisible = false
                 binding.fab.isVisible = false
-                binding.selectNonPhotos.isVisible = false
+                binding.imageTools.isVisible = false
                 binding.footer.text = ""
                 setBreadcrumb(listOf(Crumb("Árvore otimizada", null)))
                 binding.toolbar.navigationIcon = null
@@ -372,7 +373,7 @@ class MainActivity : AppCompatActivity() {
             }
             binding.fab.isVisible = path.isNotEmpty() && !tree.isConversationFolder(path)
             binding.fab.text = getString(R.string.new_folder) + " virtual"
-            binding.selectNonPhotos.isVisible = path == FileCategory.IMAGES.folderName
+            binding.imageTools.isVisible = path == FileCategory.IMAGES.folderName
             updateNavigationIcon(canGoUp())
         } else {
             virtualTree = null
@@ -401,7 +402,7 @@ class MainActivity : AppCompatActivity() {
             }
             binding.fab.isVisible = true
             binding.fab.text = getString(R.string.new_folder)
-            binding.selectNonPhotos.isVisible = false
+            binding.imageTools.isVisible = false
             updateNavigationIcon(canGoUp())
         }
     }
@@ -411,7 +412,7 @@ class MainActivity : AppCompatActivity() {
         binding.recycler.isVisible = false
         binding.emptyView.isVisible = false
         binding.fab.isVisible = false
-        binding.selectNonPhotos.isVisible = false
+        binding.imageTools.isVisible = false
         binding.footer.isVisible = false
         binding.progressOverlay.isVisible = false
         binding.breadcrumb.removeAllViews()
@@ -1220,12 +1221,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.1.0")
+            .setTitle("Amarelo Search 1.2.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
                     "• Imagens e vídeos aparecem com miniatura.\n" +
                     "• Na pasta Imagens, o botão “Selecionar imagens que não são fotos” detecta capturas, memes, documentos, gráficos e outras imagens que não são fotos.\n" +
+                    "• Ainda na pasta Imagens, o botão “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
                     "• Arquivos de sistema são ocultados de Outros conteúdos.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
@@ -1341,6 +1343,99 @@ class MainActivity : AppCompatActivity() {
         toast(
             "${items.size} ${FileTypes.plural(items.size, "imagem selecionada", "imagens selecionadas")}."
         )
+    }
+
+    /**
+     * Deletes every .webp image found in the index. The button only exists inside
+     * "Imagens", and the action is irreversible, so the user must confirm first.
+     */
+    private fun confirmDeleteWebp() {
+        if (!permissionGranted) return
+        if (!optimize || currentVirtualPath != FileCategory.IMAGES.folderName) return
+
+        val activeIndex = index
+        if (activeIndex == null) {
+            toast("Aguarde a indexação dos arquivos.")
+            return
+        }
+        val candidates = activeIndex.files.filter {
+            FileTypes.extensionOf(it.name) == "webp"
+        }
+        if (candidates.isEmpty()) {
+            toast("Nenhum arquivo webp foi encontrado.")
+            return
+        }
+        val totalSize = candidates.sumOf { it.size }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(
+                "Excluir ${candidates.size} " +
+                    FileTypes.plural(candidates.size, "arquivo webp", "arquivos webp") + "?"
+            )
+            .setMessage(
+                "Todos os arquivos .webp (${FileTypes.formatSize(totalSize)}) serão excluídos " +
+                    "definitivamente do armazenamento original e das duas árvores. " +
+                    "Esta ação não pode ser desfeita."
+            )
+            .setPositiveButton(R.string.delete) { _, _ -> performDeleteWebp(candidates) }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                ?.setTextColor(ContextCompat.getColor(this, R.color.danger))
+        }
+        dialog.show()
+    }
+
+    private fun performDeleteWebp(candidates: List<IndexedFile>) {
+        finishSelection()
+        val total = candidates.size
+        showProgress("Excluindo arquivos webp… 0/$total")
+        Thread {
+            var deleted = 0
+            var failures = 0
+            var removedBytes = 0L
+            val removedPaths = ArrayList<String>(total)
+            candidates.forEachIndexed { position, file ->
+                val target = File(file.path)
+                val success = !target.exists() || repo.deleteRecursively(target)
+                if (success) {
+                    removedPaths.add(file.path)
+                    deleted++
+                    removedBytes += file.size
+                } else {
+                    failures++
+                }
+                if (position % 20 == 0 || position == total - 1) {
+                    val done = position + 1
+                    mainHandler.post {
+                        binding.progressText.text = "Excluindo arquivos webp… $done/$total"
+                    }
+                }
+            }
+            runOnUiThread {
+                removedPaths.forEach { path ->
+                    store.removeMovesUnder(path)
+                    index = index?.let { repo.withDeleted(it, path) }
+                }
+                hideProgress()
+                render()
+                val summary = buildString {
+                    append(deleted).append(' ')
+                    append(
+                        FileTypes.plural(
+                            deleted,
+                            "arquivo webp excluído",
+                            "arquivos webp excluídos"
+                        )
+                    )
+                    if (removedBytes > 0) {
+                        append(" (").append(FileTypes.formatSize(removedBytes)).append(')')
+                    }
+                    if (failures > 0) append(" • $failures falha(s)")
+                }
+                toast(summary)
+            }
+        }.start()
     }
 
     private fun ensureIndex(force: Boolean, then: () -> Unit) {

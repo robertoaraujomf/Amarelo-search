@@ -20,6 +20,9 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
   o conteúdo no próprio aparelho e seleciona automaticamente capturas de tela,
   memes, figurinhas, documentos digitalizados, gráficos, logos e imagens
   semelhantes, para revisão antes de mover ou excluir.
+- Ainda na pasta **Imagens**, o botão **Excluir arquivos webp** apaga
+  definitivamente todos os arquivos `.webp` do armazenamento original (e das
+  duas árvores), após uma confirmação com quantidade e tamanho total.
 - **Mover** na árvore otimizada altera apenas a organização virtual; o arquivo
   continua no mesmo lugar no disco.
 - É possível criar **pastas virtuais** para organizar referências.
@@ -44,7 +47,7 @@ Requisitos: JDK 17 e Android SDK 34.
 ```
 
 Os APKs ficam em `app/build/outputs/apk/`. A versão pronta para instalar é
-copiada para `dist/AmareloSearch-1.1.0.apk` e anexada à tag `v1.1.0`.
+copiada para `dist/AmareloSearch-1.2.0.apk` e anexada à tag `v1.2.0`.
 
 ## Estrutura
 

@@ -87,27 +87,55 @@
                     android:paddingBottom="8dp" />
             </HorizontalScrollView>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/selectNonPhotos"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            <LinearLayout
+                android:id="@+id/imageTools"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:backgroundTint="@color/paper"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minHeight="42dp"
-                android:text="@string/select_non_photos"
-                android:textAllCaps="false"
-                android:textColor="@color/ink"
-                android:textSize="12sp"
-                android:visibility="gone"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_auto_select"
-                app:iconGravity="textStart"
-                app:iconPadding="6dp"
-                app:iconTint="@color/amarelo_dark"
-                app:strokeColor="@color/line" />
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/selectNonPhotos"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="@color/paper"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:text="@string/select_non_photos"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ink"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_auto_select"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/amarelo_dark"
+                    app:strokeColor="@color/line" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/deleteWebp"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/paper"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:text="@string/delete_webp"
+                    android:textAllCaps="false"
+                    android:textColor="@color/danger"
+                    android:textSize="12sp"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_delete"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/danger"
+                    app:strokeColor="@color/line" />
+            </LinearLayout>
         </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
