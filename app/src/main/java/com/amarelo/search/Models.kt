@@ -3,6 +3,7 @@ package com.amarelo.search
 import android.webkit.MimeTypeMap
 import androidx.annotation.DrawableRes
 import java.io.File
+import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,6 +87,19 @@ data class UiItem(
     val canMove: Boolean get() = !isSystemFolder
 }
 
+/**
+ * Alphabetical order used by every listing in the app. Case and accents are ignored
+ * (pt-BR collation), so "Áudios" sorts together with the other A entries.
+ */
+object AlphaOrder : Comparator<String> {
+    private val collator = Collator.getInstance(Locale("pt", "BR")).apply {
+        strength = Collator.PRIMARY
+    }
+
+    override fun compare(a: String, b: String): Int =
+        synchronized(collator) { collator.compare(a, b) }
+}
+
 object FileTypes {
     private val imageExtensions = setOf(
         "jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "bmp", "heic", "heif",
@@ -158,6 +172,9 @@ object FileTypes {
 
     fun isImage(name: String): Boolean =
         extensionOf(name) in imageExtensions || mimeOf(name).startsWith("image/")
+
+    fun isVideo(name: String): Boolean =
+        extensionOf(name) in videoExtensions || mimeOf(name).startsWith("video/")
 
     private val systemFileNames = setOf(
         "thumbs.db", "ehthumbs.db", "desktop.ini", ".ds_store", ".directory",

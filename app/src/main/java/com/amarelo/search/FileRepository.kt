@@ -184,10 +184,7 @@ class FileRepository(private val context: Context) {
         } catch (_: Throwable) {
             null
         } ?: return emptyList()
-        return children.sortedWith(
-            compareByDescending<File> { it.isDirectory }
-                .thenBy { it.name.lowercase(Locale.ROOT) }
-        )
+        return children.sortedWith(compareBy(AlphaOrder) { it.name })
     }
 
     fun renameReal(source: File, newName: String): File? {

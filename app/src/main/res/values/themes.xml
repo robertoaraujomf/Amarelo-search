@@ -16,6 +16,8 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Amarelo.Dialog</item>
+        <item name="actionModeBackground">@color/paper</item>
+        <item name="actionModeCloseDrawable">@drawable/ic_close</item>
         <item name="android:fontFamily">sans</item>
     </style>
 

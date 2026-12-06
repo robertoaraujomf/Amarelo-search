@@ -3,6 +3,7 @@ package com.amarelo.search
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +38,71 @@ object ThumbnailLoader {
             }
             if (bitmap != null) cache.put(key, bitmap)
             mainHandler.post { callback(bitmap) }
+        }
+    }
+
+    fun loadVideo(path: String, targetPx: Int, callback: (Bitmap?) -> Unit) {
+        val key = "video:$path@$targetPx"
+        cache.get(key)?.let { bitmap ->
+            mainHandler.post { callback(bitmap) }
+            return
+        }
+        executor.execute {
+            val bitmap = try {
+                decodeVideo(path, targetPx)
+            } catch (_: Throwable) {
+                null
+            }
+            if (bitmap != null) cache.put(key, bitmap)
+            mainHandler.post { callback(bitmap) }
+        }
+    }
+
+    private fun decodeVideo(path: String, targetPx: Int): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(path)
+            val width = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                ?.toIntOrNull() ?: 0
+            val height = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                ?.toIntOrNull() ?: 0
+            val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
+                width > 0 && height > 0
+            ) {
+                val scale = minOf(
+                    width.toFloat() / targetPx,
+                    height.toFloat() / targetPx
+                ).coerceAtLeast(1f)
+                retriever.getScaledFrameAtTime(
+                    0L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    (width / scale).toInt().coerceAtLeast(1),
+                    (height / scale).toInt().coerceAtLeast(1)
+                )
+            } else {
+                retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } ?: return null
+
+            if (frame.width > targetPx || frame.height > targetPx) {
+                val ratio = minOf(
+                    targetPx.toFloat() / frame.width,
+                    targetPx.toFloat() / frame.height
+                )
+                val scaled = Bitmap.createScaledBitmap(
+                    frame,
+                    (frame.width * ratio).toInt().coerceAtLeast(1),
+                    (frame.height * ratio).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled !== frame) frame.recycle()
+                scaled
+            } else {
+                frame
+            }
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 

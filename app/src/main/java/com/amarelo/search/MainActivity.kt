@@ -68,6 +68,9 @@ class MainActivity : AppCompatActivity() {
     private var scanGeneration = 0
     private var afterScan: (() -> Unit)? = null
     private var lastProgressUpdate = 0L
+
+    private var nonPhotoScanning = false
+    private var nonPhotoGeneration = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var permissionGranted = false
@@ -154,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         setupCheckbox()
         binding.grantButton.setOnClickListener { requestStorageAccess() }
         binding.fab.setOnClickListener { showNewFolderDialog() }
+        binding.selectNonPhotos.setOnClickListener { selectNonPhotos() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -334,6 +338,7 @@ class MainActivity : AppCompatActivity() {
                 binding.recycler.isVisible = false
                 binding.emptyView.isVisible = false
                 binding.fab.isVisible = false
+                binding.selectNonPhotos.isVisible = false
                 binding.footer.text = ""
                 setBreadcrumb(listOf(Crumb("Árvore otimizada", null)))
                 binding.toolbar.navigationIcon = null
@@ -367,6 +372,7 @@ class MainActivity : AppCompatActivity() {
             }
             binding.fab.isVisible = path.isNotEmpty() && !tree.isConversationFolder(path)
             binding.fab.text = getString(R.string.new_folder) + " virtual"
+            binding.selectNonPhotos.isVisible = path == FileCategory.IMAGES.folderName
             updateNavigationIcon(canGoUp())
         } else {
             virtualTree = null
@@ -395,6 +401,7 @@ class MainActivity : AppCompatActivity() {
             }
             binding.fab.isVisible = true
             binding.fab.text = getString(R.string.new_folder)
+            binding.selectNonPhotos.isVisible = false
             updateNavigationIcon(canGoUp())
         }
     }
@@ -404,6 +411,7 @@ class MainActivity : AppCompatActivity() {
         binding.recycler.isVisible = false
         binding.emptyView.isVisible = false
         binding.fab.isVisible = false
+        binding.selectNonPhotos.isVisible = false
         binding.footer.isVisible = false
         binding.progressOverlay.isVisible = false
         binding.breadcrumb.removeAllViews()
@@ -1212,11 +1220,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.0.0")
+            .setTitle("Amarelo Search 1.1.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
-                    "• Todas as imagens aparecem com miniatura.\n" +
+                    "• Imagens e vídeos aparecem com miniatura.\n" +
+                    "• Na pasta Imagens, o botão “Selecionar imagens que não são fotos” detecta capturas, memes, documentos, gráficos e outras imagens que não são fotos.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
                     "• Arquivos de sistema são ocultados de Outros conteúdos.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
@@ -1258,6 +1267,80 @@ class MainActivity : AppCompatActivity() {
         storageRoots = runCatching { repo.storageRoots() }.getOrDefault(storageRoots)
         index = null
         ensureIndex(force = true) { render() }
+    }
+
+    /**
+     * Runs the on-device non-photo detector over the images shown in "Imagens" and
+     * starts a selection with every match, so the user can review before acting.
+     */
+    private fun selectNonPhotos() {
+        if (!permissionGranted) return
+        if (!optimize || currentVirtualPath != FileCategory.IMAGES.folderName) return
+
+        val candidates = currentItems.filter {
+            it.kind == ItemKind.VIRTUAL_FILE && FileTypes.isImage(it.name)
+        }
+        if (candidates.isEmpty()) {
+            toast("Nenhuma imagem nesta pasta para analisar.")
+            return
+        }
+
+        val generation = ++nonPhotoGeneration
+        nonPhotoScanning = true
+        binding.selectNonPhotos.isEnabled = false
+        showProgress("Analisando imagens… 0/${candidates.size}")
+
+        Thread {
+            val matches = ArrayList<UiItem>()
+            candidates.forEachIndexed { index, item ->
+                val file = item.file
+                if (file != null && ImageClassifier.isNonPhoto(file)) {
+                    matches.add(item)
+                }
+                publishNonPhotoProgress(generation, index + 1, candidates.size)
+            }
+            runOnUiThread {
+                if (generation != nonPhotoGeneration) return@runOnUiThread
+                nonPhotoScanning = false
+                hideProgress()
+                binding.selectNonPhotos.isEnabled = true
+                if (!optimize || currentVirtualPath != FileCategory.IMAGES.folderName) {
+                    render()
+                    return@runOnUiThread
+                }
+                if (matches.isEmpty()) {
+                    render()
+                    toast("Nenhuma imagem que não seja foto foi encontrada.")
+                } else {
+                    selectItems(matches)
+                }
+            }
+        }.start()
+    }
+
+    private fun publishNonPhotoProgress(generation: Int, done: Int, total: Int) {
+        val now = SystemClock.elapsedRealtime()
+        if (done != total && now - lastProgressUpdate < 160) return
+        lastProgressUpdate = now
+        mainHandler.post {
+            if (nonPhotoScanning && generation == nonPhotoGeneration) {
+                binding.progressText.text = "Analisando imagens… $done/$total"
+            }
+        }
+    }
+
+    private fun selectItems(items: List<UiItem>) {
+        if (items.isEmpty()) return
+        finishSelection()
+        selectionMode = true
+        selectedKeys.clear()
+        items.forEach { selectedKeys.add(it.key) }
+        actionMode = startSupportActionMode(selectionCallback)
+        adapter.updateSelection(true, selectedKeys)
+        actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
+        toast(
+            "${items.size} ${FileTypes.plural(items.size, "imagem selecionada", "imagens selecionadas")}."
+        )
     }
 
     private fun ensureIndex(force: Boolean, then: () -> Unit) {

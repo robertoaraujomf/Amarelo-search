@@ -3,6 +3,7 @@
     <string name="app_name">Amarelo Search</string>
     <string name="app_subtitle">Gerenciador de arquivos</string>
     <string name="optimize_tree">Otimizar árvore de arquivos</string>
+    <string name="select_non_photos">Selecionar imagens que não são fotos</string>
     <string name="optimize_hint">Imagens, Vídeos, Documentos, Áudios e Outros conteúdos — sem duplicar arquivos.</string>
     <string name="permission_title">Acesso aos seus arquivos</string>
     <string name="permission_body">O Amarelo Search precisa de acesso a todos os arquivos para navegar, renomear, mover e excluir conteúdos. Nada é enviado para a internet.</string>

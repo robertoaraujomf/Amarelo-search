@@ -33,18 +33,15 @@ class VirtualTree private constructor(
             }
             folders.values
                 .filter { it.parent.isEmpty() && FileCategory.byFolderName(it.path) == null }
-                .sortedBy { it.name.lowercase(Locale.ROOT) }
                 .forEach { result.add(folderItem(it, null)) }
-            return result
+            return result.sortedWith(compareBy(AlphaOrder) { it.name })
         }
 
         val childFolders = folders.values
             .filter { it.parent == path }
-            .sortedBy { it.name.lowercase(Locale.ROOT) }
-        val childFiles = filesByDest[path].orEmpty()
-            .sortedBy { it.name.lowercase(Locale.ROOT) }
-        return childFolders.map { folderItem(it, FileCategory.byFolderName(it.path)) } +
-            childFiles.map { fileItem(it, path) }
+            .map { folderItem(it, FileCategory.byFolderName(it.path)) }
+        val childFiles = filesByDest[path].orEmpty().map { fileItem(it, path) }
+        return (childFolders + childFiles).sortedWith(compareBy(AlphaOrder) { it.name })
     }
 
     fun destinationFolders(excludedSubtrees: Collection<String> = emptyList()): List<VirtualFolder> {
@@ -57,7 +54,7 @@ class VirtualTree private constructor(
                         folder.path == root || folder.path.startsWith("$root/")
                     }
             }
-            .sortedBy { it.path.lowercase(Locale.ROOT) }
+            .sortedWith(compareBy(AlphaOrder) { it.path })
     }
 
     fun nearestExistingParent(path: String): String {

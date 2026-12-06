@@ -56,15 +56,25 @@ class FileListAdapter(
             binding.thumb.setImageDrawable(null)
             binding.thumb.visibility = View.GONE
             binding.thumb.tag = null
-            if (FileTypes.isImage(item.name) && item.realPath != null) {
-                val path = item.realPath
-                binding.thumb.tag = path
-                val target = (context.resources.displayMetrics.density * 72).toInt().coerceAtLeast(120)
-                ThumbnailLoader.load(path, target) { bitmap ->
-                    if (bitmap != null && binding.thumb.tag == path) {
-                        binding.thumb.setImageBitmap(bitmap)
-                        binding.thumb.visibility = View.VISIBLE
-                        binding.icon.visibility = View.GONE
+            val path = item.realPath
+            if (path != null && !item.isFolder) {
+                val isVideo = item.category == FileCategory.VIDEOS || FileTypes.isVideo(item.name)
+                val isImage = !isVideo && FileTypes.isImage(item.name)
+                if (isVideo || isImage) {
+                    binding.thumb.tag = path
+                    val target =
+                        (context.resources.displayMetrics.density * 72).toInt().coerceAtLeast(120)
+                    val onLoaded = { bitmap: android.graphics.Bitmap? ->
+                        if (bitmap != null && binding.thumb.tag == path) {
+                            binding.thumb.setImageBitmap(bitmap)
+                            binding.thumb.visibility = View.VISIBLE
+                            binding.icon.visibility = View.GONE
+                        }
+                    }
+                    if (isVideo) {
+                        ThumbnailLoader.loadVideo(path, target, onLoaded)
+                    } else {
+                        ThumbnailLoader.load(path, target, onLoaded)
                     }
                 }
             }

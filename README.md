@@ -8,13 +8,18 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
 - **Otimizar árvore de arquivos**: ao marcar a opção, o app ignora arquivos de
   sistema e exibe apenas:
   - **Imagens** — todas as fotos e imagens, sempre com miniatura;
-  - **Vídeos** — todos os vídeos;
+  - **Vídeos** — todos os vídeos, com pré-visualização em miniatura;
   - **Documentos** — PDFs, textos, planilhas, apresentações, e-books etc.;
   - **Áudios** — músicas e gravações, com os áudios de apps de conversa
     separados em **Áudios › Conversas › \<app\>**;
   - **Outros conteúdos** — arquivos compactados, downloads e demais arquivos,
     sem os arquivos de sistema.
 - Cada arquivo mostra de qual pasta do armazenamento original ele veio.
+- Toda listagem de arquivos e pastas fica em **ordem alfabética** (A–Z).
+- Na pasta **Imagens**, o botão **Selecionar imagens que não são fotos** analisa
+  o conteúdo no próprio aparelho e seleciona automaticamente capturas de tela,
+  memes, figurinhas, documentos digitalizados, gráficos, logos e imagens
+  semelhantes, para revisão antes de mover ou excluir.
 - **Mover** na árvore otimizada altera apenas a organização virtual; o arquivo
   continua no mesmo lugar no disco.
 - É possível criar **pastas virtuais** para organizar referências.
@@ -39,7 +44,7 @@ Requisitos: JDK 17 e Android SDK 34.
 ```
 
 Os APKs ficam em `app/build/outputs/apk/`. A versão pronta para instalar é
-copiada para `dist/AmareloSearch-1.0.0.apk` e anexada à tag `v1.0.0`.
+copiada para `dist/AmareloSearch-1.1.0.apk` e anexada à tag `v1.1.0`.
 
 ## Estrutura
 
