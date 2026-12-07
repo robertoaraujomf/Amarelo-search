@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <external-path name="external" path="." />
-    <root-path name="storage" path="/" />
+    <!-- Keep removable volumes working without exposing the whole root filesystem. -->
+    <root-path name="storage" path="storage/" />
 </paths>

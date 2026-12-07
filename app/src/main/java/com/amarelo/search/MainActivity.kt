@@ -1221,7 +1221,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.2.0")
+            .setTitle("Amarelo Search 1.3.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
@@ -1229,7 +1229,7 @@ class MainActivity : AppCompatActivity() {
                     "• Na pasta Imagens, o botão “Selecionar imagens que não são fotos” detecta capturas, memes, documentos, gráficos e outras imagens que não são fotos.\n" +
                     "• Ainda na pasta Imagens, o botão “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
-                    "• Arquivos de sistema são ocultados de Outros conteúdos.\n" +
+                    "• A árvore otimizada mostra apenas conteúdo do usuário: arquivos de sistema e dados privados de apps (bancos, configurações, caches, backups e chaves) são ocultados.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
                     "• Mover dentro da árvore otimizada não altera o local original.\n" +
                     "• Renomear e excluir afetam o arquivo real nas duas árvores.\n\n" +
