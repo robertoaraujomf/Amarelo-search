@@ -217,7 +217,13 @@ class VirtualTree private constructor(
             index.files.forEach { file ->
                 // The optimized tree shows only user content. System files and app-private
                 // state (databases, preferences, caches, backups, keys) stay in the real tree.
-                if (ContentFilter.isHiddenFromOptimizedTree(file.path, file.name)) {
+                // "Outros conteúdos" is stricter: it only shows files the user actually
+                // downloaded, created or received, never app/system state.
+                if (file.category == FileCategory.OTHER) {
+                    if (!ContentFilter.isUserOtherContent(file.path, file.name)) {
+                        return@forEach
+                    }
+                } else if (ContentFilter.isHiddenFromOptimizedTree(file.path, file.name)) {
                     return@forEach
                 }
                 val defaultDest = defaultDestination(file)

@@ -37,12 +37,37 @@ object ContentFilter {
         "properties", "prefs", "log"
     )
 
+    /**
+     * Temporary, backup and machine-state formats that are not user content. They are
+     * hidden from "Outros conteúdos" even outside app folders.
+     */
+    private val stateExtensions = setOf(
+        "dat", "bin", "bak", "backup", "old", "orig", "rej", "tmp", "temp",
+        "part", "partial", "crdownload", "download", "pending", "lock", "lck",
+        "pid", "dmp", "dump", "hprof", "trace", "prof", "obb", "asec",
+        "thumbdata", "thumbnails", "nomedia"
+    )
+
     /** Folders that hold only app state inside an app-managed area. */
     private val privatePathSegments = listOf(
-        "/databases/", "/backups/", "/cache/", "/caches/", "/logs/", "/log/",
-        "/shared_prefs/", "/code_cache/", "/no_backup/", "/app_webview/",
-        "/.trash/", "/.statuses/", "/.shared/", "/axolotl/",
-        "/crash/", "/tombstones/", "/app_/"
+        "/databases/", "/database/", "/backups/", "/backup/", "/cache/", "/caches/",
+        "/logs/", "/log/", "/shared_prefs/", "/code_cache/", "/no_backup/",
+        "/app_webview/", "/.trash/", "/.statuses/", "/.shared/", "/axolotl/",
+        "/crash/", "/tombstones/", "/app_/", "/tmp/", "/temp/", "/files/",
+        "/avatars/", "/wallpaper/", "/wallpapers/", "/stickers/", "/sticker/",
+        "/profile/", "/profiles/", "/thumbnails/", "/.thumbnails/",
+        "/whatsapp databases/", "/telegram data/", "/telegram cache/",
+        "/telegram media cache/", "/telegram audio cache/"
+    )
+
+    /**
+     * Inside an app area, only folders that usually hold received/downloaded content are
+     * accepted in "Outros conteúdos". Everything else is app state.
+     */
+    private val userContentMarkers = listOf(
+        "/download/", "/downloads/", "/documents/", "/dcim/",
+        "/pictures/", "/movies/", "/music/", "/recordings/", "/bluetooth/",
+        "/whatsapp documents/", "/telegram documents/"
     )
 
     /**
@@ -80,5 +105,36 @@ object ContentFilter {
         if (privatePathSegments.any { normalized.contains(it) }) return true
         if (extension in configExtensions) return true
         return false
+    }
+
+    /**
+     * Stricter rule for "Outros conteúdos". The category is meant to show only files the
+     * user downloaded, created or received. Temporary/backup formats and unknown files
+     * inside app-managed folders are hidden, while archives, APKs and downloads stay.
+     */
+    fun isUserOtherContent(path: String, name: String): Boolean {
+        if (isHiddenFromOptimizedTree(path, name)) return false
+
+        val normalized = path.lowercase(Locale.ROOT).replace('\\', '/')
+        val lowerName = name.lowercase(Locale.ROOT)
+        val extension = FileTypes.extensionOf(name)
+
+        if (extension in stateExtensions) return false
+        if (lowerName.startsWith(".")) return false
+        if (privateNamePrefixes.any { lowerName.startsWith(it) }) return false
+
+        val insideAppArea = appAreaMarkers.any { normalized.contains(it) } ||
+            normalized.contains("/android/media/")
+        if (!insideAppArea) return true
+
+        if (privatePathSegments.any { normalized.contains(it) }) return false
+        if (extension in configExtensions) return false
+
+        // Unknown extensions inside app folders are almost always machine state. Only
+        // keep files in folders that are known to receive user content.
+        val inUserFolder = userContentMarkers.any { normalized.contains(it) }
+        if (!inUserFolder) return false
+        if (extension.isBlank()) return false
+        return true
     }
 }

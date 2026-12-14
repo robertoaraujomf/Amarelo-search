@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import java.io.File
 import java.text.Collator
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -211,6 +212,120 @@ object FileTypes {
     fun isArchive(name: String): Boolean = extensionOf(name) in archiveExtensions
 
     fun isApk(name: String): Boolean = extensionOf(name) == "apk"
+
+    fun isPdf(name: String): Boolean = extensionOf(name) == "pdf"
+
+    fun isTextDocument(name: String): Boolean {
+        val ext = extensionOf(name)
+        if (ext in setOf(
+                "txt", "text", "md", "markdown", "csv", "tsv", "json", "xml", "yaml",
+                "yml", "log", "sql", "html", "htm", "srt", "vtt", "ics", "ini", "conf",
+                "cfg", "toml", "properties"
+            )
+        ) {
+            return true
+        }
+        return mimeOf(name).startsWith("text/")
+    }
+
+    /**
+     * Friendly origin of a received/downloaded file, inferred from its original path.
+     * The Android filesystem normally does not store the contact that sent a file, so the
+     * app name and source folder are used when a real contact name is not available.
+     */
+    fun originOf(path: String): String? {
+        val p = path.lowercase(Locale.ROOT).replace('\\', '/')
+        val app = when {
+            p.contains("com.whatsapp.w4b") || p.contains("whatsapp business") -> "WhatsApp Business"
+            p.contains("com.whatsapp") || p.contains("/whatsapp/") -> "WhatsApp"
+            p.contains("org.telegram") || p.contains("/telegram/") -> "Telegram"
+            p.contains("com.facebook.orca") || p.contains("/messenger/") -> "Messenger"
+            p.contains("com.signal") || p.contains("/signal/") -> "Signal"
+            p.contains("com.instagram") || p.contains("/instagram/") -> "Instagram"
+            p.contains("com.discord") || p.contains("/discord/") -> "Discord"
+            p.contains("com.snapchat") || p.contains("/snapchat/") -> "Snapchat"
+            p.contains("com.skype") || p.contains("/skype/") -> "Skype"
+            p.contains("com.viber") || p.contains("/viber/") -> "Viber"
+            p.contains("com.tencent.mm") || p.contains("/wechat/") -> "WeChat"
+            p.contains("jp.naver.line") || p.contains("/line/") -> "LINE"
+            else -> null
+        }
+        if (app != null) return app
+
+        return when {
+            p.contains("/download/") || p.contains("/downloads/") -> "Downloads"
+            p.contains("/dcim/camera/") -> "Câmera"
+            p.contains("/screenshots/") || p.contains("/screenshot/") -> "Capturas de tela"
+            p.contains("/bluetooth/") -> "Bluetooth"
+            p.contains("/recordings/") || p.contains("/recorder/") -> "Gravações"
+            p.contains("/pictures/") -> "Imagens"
+            p.contains("/movies/") -> "Vídeos"
+            p.contains("/music/") -> "Música"
+            p.contains("/documents/") -> "Documentos"
+            p.contains("/android/media/") -> "App"
+            else -> null
+        }
+    }
+
+    private val dateInName = Regex("(20\\d{2})[-_.]?(\\d{2})[-_.]?(\\d{2})")
+
+    /** Date encoded in common filenames such as IMG-20241213-WA0001 or 2024-12-13_photo. */
+    fun dateFromName(name: String): Long? {
+        val match = dateInName.find(name) ?: return null
+        val year = match.groupValues[1].toIntOrNull() ?: return null
+        val month = match.groupValues[2].toIntOrNull() ?: return null
+        val day = match.groupValues[3].toIntOrNull() ?: return null
+        if (month !in 1..12 || day !in 1..31) return null
+        val calendar = Calendar.getInstance().apply {
+            clear()
+            set(year, month - 1, day, 12, 0, 0)
+        }
+        if (calendar.get(Calendar.YEAR) != year ||
+            calendar.get(Calendar.MONTH) != month - 1 ||
+            calendar.get(Calendar.DAY_OF_MONTH) != day
+        ) {
+            return null
+        }
+        return calendar.timeInMillis
+    }
+
+    /**
+     * Date used by the gallery. Receipt time is the file modification date on Android;
+     * the filename date is only a fallback for files with no usable timestamp.
+     */
+    fun receiptDate(file: IndexedFile): Long {
+        if (file.lastModified > 0L) return file.lastModified
+        return dateFromName(file.name) ?: 0L
+    }
+
+    fun startOfDay(timestamp: Long): Long {
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = timestamp
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return calendar.timeInMillis
+    }
+
+    fun dayHeader(timestamp: Long): String {
+        if (timestamp <= 0L) return "Sem data"
+        val day = startOfDay(timestamp)
+        val today = startOfDay(System.currentTimeMillis())
+        val yesterday = Calendar.getInstance().apply {
+            timeInMillis = today
+            add(Calendar.DAY_OF_YEAR, -1)
+        }.timeInMillis
+        return when (day) {
+            today -> "Hoje"
+            yesterday -> "Ontem"
+            else -> SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(timestamp))
+        }
+    }
+
+    fun timeOfDay(timestamp: Long): String =
+        SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(timestamp))
 
     /**
      * Detects audio that came from a messaging app. Only used for audios so that the

@@ -3,6 +3,16 @@
     <string name="app_name">Amarelo Search</string>
     <string name="app_subtitle">Gerenciador de arquivos</string>
     <string name="optimize_tree">Otimizar árvore de arquivos</string>
+    <string name="gallery_mode">Exibir como galeria</string>
+    <string name="gallery_hint">Reúne imagens, vídeos, áudios, documentos e outros arquivos recebidos ou baixados, por data e origem.</string>
+    <string name="gallery_all">Todos</string>
+    <string name="gallery_images">Imagens</string>
+    <string name="gallery_videos">Vídeos</string>
+    <string name="gallery_documents">Documentos</string>
+    <string name="gallery_audio">Áudios</string>
+    <string name="gallery_other">Outros</string>
+    <string name="share">Compartilhar</string>
+    <string name="share_with">Compartilhar com</string>
     <string name="select_non_photos">Selecionar imagens que não são fotos</string>
     <string name="delete_webp">Excluir arquivos webp</string>
     <string name="optimize_hint">Imagens, Vídeos, Documentos, Áudios e Outros conteúdos — sem duplicar arquivos.</string>

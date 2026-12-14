@@ -33,6 +33,7 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.amarelo.search.databinding.ActivityMainBinding
 import com.amarelo.search.databinding.DialogInputBinding
@@ -46,9 +47,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var store: VirtualStore
     private lateinit var repo: FileRepository
     private lateinit var adapter: FileListAdapter
+    private lateinit var galleryAdapter: GalleryAdapter
     private lateinit var prefs: android.content.SharedPreferences
 
     private var optimize = false
+    private var galleryMode = false
+    private var galleryFilter: FileCategory? = null
+    private var galleryOriginFilter: String? = null
     private var currentRealDir: File? = null
     private var currentVirtualPath = ""
     private var index: FileIndex? = null
@@ -59,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private var currentItems: List<UiItem> = emptyList()
     private var searchQuery = ""
     private var suppressSearch = false
+    private val searchRunnable = Runnable { applyFilterAndSubmit() }
 
     private var selectionMode = false
     private val selectedKeys = LinkedHashSet<String>()
@@ -95,6 +101,8 @@ class MainActivity : AppCompatActivity() {
             menu.findItem(R.id.action_rename)?.isVisible = single && items.first().canRename
             menu.findItem(R.id.action_info)?.isVisible = single
             menu.findItem(R.id.action_move)?.isVisible = items.isNotEmpty() && items.all { it.canMove }
+            menu.findItem(R.id.action_share)?.isVisible =
+                items.any { it.realPath != null && !it.isFolder }
             menu.findItem(R.id.action_delete)?.isVisible = items.isNotEmpty() && items.all { it.canDelete }
             mode.title = getString(R.string.selection_title, items.size)
             return true
@@ -119,6 +127,10 @@ class MainActivity : AppCompatActivity() {
                     confirmDelete(items)
                     true
                 }
+                R.id.action_share -> {
+                    shareItems(items)
+                    true
+                }
                 R.id.action_info -> {
                     showInfo(items.first())
                     true
@@ -132,6 +144,7 @@ class MainActivity : AppCompatActivity() {
             selectedKeys.clear()
             actionMode = null
             adapter.updateSelection(false, emptySet())
+            galleryAdapter.updateSelection(false, emptySet())
         }
     }
 
@@ -146,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         repo = FileRepository(this)
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         optimize = prefs.getBoolean(KEY_OPTIMIZE, false)
+        galleryMode = prefs.getBoolean(KEY_GALLERY, false) && optimize
         storageRoots = runCatching { repo.storageRoots() }.getOrDefault(emptyList())
 
         val savedReal = prefs.getString(KEY_LAST_REAL, null)?.let(::File)
@@ -165,6 +179,7 @@ class MainActivity : AppCompatActivity() {
                 when {
                     selectionMode -> finishSelection()
                     searchQuery.isNotEmpty() -> clearSearch()
+                    galleryMode -> setGalleryMode(false)
                     canGoUp() -> goUp()
                     else -> finish()
                 }
@@ -205,13 +220,23 @@ class MainActivity : AppCompatActivity() {
         searchView = searchItem?.actionView as? SearchView
         searchView?.queryHint = "Buscar nesta pasta"
         searchView?.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean = true
+            override fun onQueryTextSubmit(query: String?): Boolean {
+                if (!suppressSearch) {
+                    searchQuery = query.orEmpty()
+                    mainHandler.removeCallbacks(searchRunnable)
+                    applyFilterAndSubmit()
+                }
+                return true
+            }
 
             override fun onQueryTextChange(query: String?): Boolean {
                 if (suppressSearch) return true
                 if (selectionMode) finishSelection()
                 searchQuery = query.orEmpty()
-                applyFilterAndSubmit()
+                // In gallery mode every keystroke rebuilds the unified list. Debounce so a
+                // fast typist triggers one build instead of one per character.
+                mainHandler.removeCallbacks(searchRunnable)
+                mainHandler.postDelayed(searchRunnable, 180L)
                 return true
             }
         })
@@ -237,14 +262,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupRecycler() {
-        adapter = FileListAdapter(
-            onClick = { item ->
-                if (selectionMode) toggleSelection(item) else openItem(item)
-            },
-            onLongClick = { item ->
-                if (selectionMode) toggleSelection(item) else startSelection(item)
-            }
-        )
+        val onClick: (UiItem) -> Unit = { item ->
+            if (selectionMode) toggleSelection(item) else openItem(item)
+        }
+        val onLongClick: (UiItem) -> Unit = { item ->
+            if (selectionMode) toggleSelection(item) else startSelection(item)
+        }
+        adapter = FileListAdapter(onClick, onLongClick)
+        galleryAdapter = GalleryAdapter(onClick, onLongClick)
         binding.recycler.layoutManager = LinearLayoutManager(this)
         binding.recycler.adapter = adapter
     }
@@ -252,11 +277,22 @@ class MainActivity : AppCompatActivity() {
     private fun setupCheckbox() {
         suppressCheckbox = true
         binding.checkOptimize.isChecked = optimize
+        binding.checkGallery.isChecked = galleryMode
         suppressCheckbox = false
+
         binding.checkOptimize.setOnCheckedChangeListener { _, checked ->
             if (suppressCheckbox || checked == optimize) return@setOnCheckedChangeListener
             optimize = checked
             prefs.edit().putBoolean(KEY_OPTIMIZE, optimize).apply()
+            if (!optimize) {
+                galleryMode = false
+                galleryFilter = null
+                resetOriginFilter()
+                prefs.edit().putBoolean(KEY_GALLERY, false).apply()
+                suppressCheckbox = true
+                binding.checkGallery.isChecked = false
+                suppressCheckbox = false
+            }
             finishSelection()
             clearSearchState()
             currentVirtualPath = ""
@@ -271,6 +307,78 @@ class MainActivity : AppCompatActivity() {
                 render()
             }
         }
+
+        binding.checkGallery.setOnCheckedChangeListener { _, checked ->
+            if (suppressCheckbox || checked == galleryMode) return@setOnCheckedChangeListener
+            galleryMode = checked
+            if (checked && !optimize) {
+                optimize = true
+                prefs.edit().putBoolean(KEY_OPTIMIZE, true).apply()
+                suppressCheckbox = true
+                binding.checkOptimize.isChecked = true
+                suppressCheckbox = false
+                virtualTree = null
+            }
+            prefs.edit().putBoolean(KEY_GALLERY, galleryMode).apply()
+            finishSelection()
+            clearSearchState()
+            if (galleryMode && index == null) {
+                ensureIndex(force = false) { render() }
+            } else {
+                render()
+            }
+        }
+
+        setupGalleryFilters()
+    }
+
+    private fun setupGalleryFilters() {
+        binding.galleryTypeGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            galleryFilter = when (checkedIds.firstOrNull()) {
+                R.id.chipImages -> FileCategory.IMAGES
+                R.id.chipVideos -> FileCategory.VIDEOS
+                R.id.chipDocuments -> FileCategory.DOCUMENTS
+                R.id.chipAudio -> FileCategory.AUDIO
+                R.id.chipOther -> FileCategory.OTHER
+                else -> null
+            }
+            if (galleryMode) {
+                if (selectionMode) finishSelection()
+                applyFilterAndSubmit()
+            }
+        }
+        binding.originFilter.setOnClickListener { showOriginFilterDialog() }
+    }
+
+    private fun showOriginFilterDialog() {
+        val activeIndex = index ?: return
+        val origins = Gallery.origins(activeIndex.files)
+        val labels = ArrayList<String>(origins.size + 1)
+        labels.add("Todas as origens")
+        labels.addAll(origins)
+        val checked = galleryOriginFilter?.let { origins.indexOf(it) + 1 } ?: 0
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Filtrar por origem")
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                galleryOriginFilter = if (which == 0) null else origins[which - 1]
+                updateOriginFilterLabel()
+                dialog.dismiss()
+                if (selectionMode) finishSelection()
+                if (galleryMode) applyFilterAndSubmit()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateOriginFilterLabel() {
+        binding.originFilter.text = galleryOriginFilter
+            ?.let { "Origem: $it" }
+            ?: "Origem: todas"
+    }
+
+    private fun resetOriginFilter() {
+        galleryOriginFilter = null
+        updateOriginFilterLabel()
     }
 
     private fun hasAllFilesAccess(): Boolean {
@@ -336,10 +444,13 @@ class MainActivity : AppCompatActivity() {
                 baseItems = emptyList()
                 currentItems = emptyList()
                 adapter.submitList(emptyList())
+                galleryAdapter.submitList(emptyList())
                 binding.recycler.isVisible = false
                 binding.emptyView.isVisible = false
                 binding.fab.isVisible = false
                 binding.imageTools.isVisible = false
+                binding.galleryFilters.isVisible = false
+                binding.originFilter.isVisible = false
                 binding.footer.text = ""
                 setBreadcrumb(listOf(Crumb("Árvore otimizada", null)))
                 binding.toolbar.navigationIcon = null
@@ -349,6 +460,22 @@ class MainActivity : AppCompatActivity() {
 
             val tree = VirtualTree.build(activeIndex, store)
             virtualTree = tree
+
+            if (galleryMode) {
+                binding.galleryFilters.isVisible = true
+                binding.originFilter.isVisible = true
+                binding.imageTools.isVisible = false
+                binding.fab.isVisible = false
+                binding.recycler.isVisible = true
+                showGalleryAdapter()
+                updateBreadcrumbGallery()
+                applyFilterAndSubmit()
+                updateNavigationIcon(true)
+                return
+            }
+
+            binding.galleryFilters.isVisible = false
+            binding.originFilter.isVisible = false
             var path = currentVirtualPath
             if (path.isNotEmpty() && tree.folder(path) == null) {
                 path = tree.nearestExistingParent(path)
@@ -356,6 +483,7 @@ class MainActivity : AppCompatActivity() {
             }
             baseItems = tree.itemsAt(path)
             binding.recycler.isVisible = true
+            showListAdapter()
             applyFilterAndSubmit()
             updateBreadcrumbVirtual(path)
 
@@ -377,6 +505,8 @@ class MainActivity : AppCompatActivity() {
             updateNavigationIcon(canGoUp())
         } else {
             virtualTree = null
+            binding.galleryFilters.isVisible = false
+            binding.originFilter.isVisible = false
             var dir = currentRealDir
             val roots = if (index != null) index!!.roots else storageRoots
             if (dir == null || !dir.exists() || !dir.isDirectory) {
@@ -386,6 +516,7 @@ class MainActivity : AppCompatActivity() {
             val children = repo.listRealDirectory(dir)
             baseItems = children.map { toRealItem(it) }
             binding.recycler.isVisible = true
+            showListAdapter()
             applyFilterAndSubmit()
             updateBreadcrumbReal(dir)
 
@@ -407,17 +538,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showListAdapter() {
+        if (binding.recycler.adapter !== adapter) {
+            binding.recycler.adapter = adapter
+        }
+        val manager = binding.recycler.layoutManager
+        if (manager == null || manager is GridLayoutManager) {
+            binding.recycler.layoutManager = LinearLayoutManager(this)
+        }
+    }
+
+    private fun showGalleryAdapter() {
+        val columns = galleryColumns()
+        val manager = binding.recycler.layoutManager
+        if (manager !is GridLayoutManager || manager.spanCount != columns) {
+            binding.recycler.layoutManager = GridLayoutManager(this, columns).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int =
+                        if (galleryAdapter.getItemViewType(position) == 0) columns else 1
+                }
+            }
+        }
+        if (binding.recycler.adapter !== galleryAdapter) {
+            binding.recycler.adapter = galleryAdapter
+        }
+    }
+
+    private fun galleryColumns(): Int {
+        val width = resources.displayMetrics.widthPixels
+        val target = (118 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        return (width / target).coerceIn(2, 4)
+    }
+
     private fun renderNoPermission() {
         binding.permissionCard.isVisible = true
         binding.recycler.isVisible = false
         binding.emptyView.isVisible = false
         binding.fab.isVisible = false
         binding.imageTools.isVisible = false
+        binding.galleryFilters.isVisible = false
+        binding.originFilter.isVisible = false
         binding.footer.isVisible = false
         binding.progressOverlay.isVisible = false
         binding.breadcrumb.removeAllViews()
         binding.toolbar.navigationIcon = null
         adapter.submitList(emptyList())
+        galleryAdapter.submitList(emptyList())
         baseItems = emptyList()
         currentItems = emptyList()
     }
@@ -443,6 +609,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFilterAndSubmit() {
+        if (optimize && galleryMode) {
+            submitGallery()
+            return
+        }
         val query = searchQuery.trim().lowercase(Locale.getDefault())
         val filtered = if (query.isEmpty()) {
             baseItems
@@ -455,6 +625,7 @@ class MainActivity : AppCompatActivity() {
         currentItems = filtered
         adapter.submitList(filtered)
         adapter.updateSelection(selectionMode, selectedKeys)
+        galleryAdapter.updateSelection(selectionMode, selectedKeys)
         val empty = filtered.isEmpty() && !scanning
         binding.emptyView.isVisible = empty
         binding.recycler.isVisible = !empty && permissionGranted
@@ -470,6 +641,63 @@ class MainActivity : AppCompatActivity() {
                     getString(R.string.empty_hint)
                 }
             }
+        }
+        actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
+    }
+
+    /**
+     * Flattens every user file into one chronological grid. This is the core of the
+     * gallery: the user finds received pictures or PDFs without walking through
+     * Armazenamento interno › Android › media › com.whatsapp › WhatsApp › Media.
+     */
+    private fun submitGallery() {
+        val activeIndex = index ?: return
+        val rows = Gallery.build(
+            activeIndex.files,
+            searchQuery,
+            galleryFilter,
+            galleryOriginFilter
+        )
+        val items = rows.filterIsInstance<GalleryRow.Entry>().map { it.item }
+        baseItems = items
+        currentItems = items
+        galleryAdapter.submitList(rows)
+        galleryAdapter.updateSelection(selectionMode, selectedKeys)
+
+        val empty = items.isEmpty() && !scanning
+        binding.emptyView.isVisible = empty
+        binding.recycler.isVisible = !empty && permissionGranted
+        if (empty) {
+            val filtered = searchQuery.isNotBlank() ||
+                galleryFilter != null ||
+                galleryOriginFilter != null
+            if (filtered) {
+                binding.emptyTitle.setText(R.string.no_results)
+                binding.emptyHint.text = "Nenhum arquivo recebido ou baixado corresponde ao filtro."
+            } else {
+                binding.emptyTitle.setText(R.string.empty_title)
+                binding.emptyHint.text =
+                    "Nenhum arquivo do usuário foi encontrado para exibir na galeria."
+            }
+        }
+
+        val totalSize = items.sumOf { it.size }
+        val origins = items
+            .mapNotNull { FileTypes.originOf(it.realPath.orEmpty()) }
+            .distinct()
+            .size
+        binding.footer.text = buildString {
+            append(items.size).append(' ')
+            append(FileTypes.plural(items.size, "arquivo", "arquivos"))
+            append(" • ").append(FileTypes.formatSize(totalSize))
+            if (origins > 0) {
+                append(" • ").append(origins).append(' ')
+                append(FileTypes.plural(origins, "origem", "origens"))
+            }
+            val filterName = galleryFilter?.folderName
+            if (filterName != null) append(" • ").append(filterName)
+            galleryOriginFilter?.let { append(" • ").append(it) }
+            append("   •   Galeria unificada por data e origem")
         }
         actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
     }
@@ -536,6 +764,15 @@ class MainActivity : AppCompatActivity() {
         setBreadcrumb(crumbs)
     }
 
+    private fun updateBreadcrumbGallery() {
+        setBreadcrumb(
+            listOf(
+                Crumb("Árvore otimizada") { setGalleryMode(false) },
+                Crumb("Galeria", null)
+            )
+        )
+    }
+
     private fun updateBreadcrumbReal(dir: File) {
         val crumbs = ArrayList<Crumb>()
         val root = findRootFor(dir)
@@ -575,6 +812,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun canGoUp(): Boolean {
         if (!permissionGranted) return false
+        if (galleryMode) return true
         if (optimize) return currentVirtualPath.isNotEmpty()
         val dir = currentRealDir ?: return false
         val root = findRootFor(dir) ?: return dir.parentFile != null
@@ -583,6 +821,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun goUp() {
         if (!permissionGranted) return
+        if (galleryMode) {
+            setGalleryMode(false)
+            return
+        }
         if (optimize) {
             if (currentVirtualPath.isNotEmpty()) {
                 navigateVirtual(currentVirtualPath.substringBeforeLast('/', ""))
@@ -595,9 +837,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setGalleryMode(enabled: Boolean) {
+        if (galleryMode == enabled) return
+        galleryMode = enabled
+        if (!enabled) resetOriginFilter()
+        prefs.edit().putBoolean(KEY_GALLERY, enabled).apply()
+        suppressCheckbox = true
+        binding.checkGallery.isChecked = enabled
+        suppressCheckbox = false
+        finishSelection()
+        clearSearchState()
+        if (enabled && index == null) {
+            ensureIndex(force = false) { render() }
+        } else {
+            render()
+        }
+    }
+
     private fun navigateVirtual(path: String) {
         finishSelection()
         clearSearchState()
+        galleryMode = false
+        resetOriginFilter()
+        suppressCheckbox = true
+        binding.checkGallery.isChecked = false
+        suppressCheckbox = false
+        prefs.edit().putBoolean(KEY_GALLERY, false).apply()
         currentVirtualPath = path
         render()
     }
@@ -614,30 +879,102 @@ class MainActivity : AppCompatActivity() {
         when (item.kind) {
             ItemKind.REAL_FOLDER -> item.realPath?.let { navigateReal(File(it)) }
             ItemKind.VIRTUAL_FOLDER -> item.virtualPath?.let { navigateVirtual(it) }
-            ItemKind.REAL_FILE, ItemKind.VIRTUAL_FILE -> item.realPath?.let { openFile(File(it)) }
+            ItemKind.REAL_FILE, ItemKind.VIRTUAL_FILE -> openFile(item)
         }
     }
 
-    private fun openFile(file: File) {
+    /**
+     * Opens the internal viewer with every file currently displayed, so the user can
+     * swipe/advance through a sequence of received photos or PDFs without leaving it.
+     */
+    private fun openFile(item: UiItem) {
+        val path = item.realPath ?: return
+        val file = File(path)
         if (!file.exists() || !file.isFile) {
             toast("Arquivo indisponível.")
             return
         }
-        val mime = FileTypes.mimeOf(file.name)
-        try {
-            val uri = FileProvider.getUriForFile(
-                this,
-                "$packageName.fileprovider",
-                file
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData = ClipData.newRawUri(file.name, uri)
+        val queue = currentItems
+            .filter { !it.isFolder && it.realPath != null }
+            .map { it.realPath!! }
+            .ifEmpty { listOf(path) }
+        val start = queue.indexOf(path).coerceAtLeast(0)
+        ViewerQueue.set(queue, start)
+        startActivity(
+            Intent(this, ViewerActivity::class.java)
+                .putExtra(ViewerActivity.EXTRA_PATH, path)
+        )
+    }
+
+    /**
+     * Shares one or several selected files at once through Android's share sheet.
+     * This is what allows sending 3 photos to WhatsApp or 5 PDFs to e-mail in a single
+     * action, instead of repeating the share flow file by file.
+     */
+    private fun shareItems(items: List<UiItem>) {
+        val files = items
+            .filter { !it.isFolder }
+            .mapNotNull { it.realPath?.let(::File) }
+            .filter { it.exists() && it.isFile }
+            .distinctBy { it.absolutePath }
+        if (files.isEmpty()) {
+            toast("Nenhum arquivo disponível para compartilhar.")
+            return
+        }
+        val uris = ArrayList<Uri>(files.size)
+        val mimeTypes = HashSet<String>()
+        var clipData: ClipData? = null
+        files.forEach { file ->
+            try {
+                val uri = FileProvider.getUriForFile(
+                    this,
+                    "$packageName.fileprovider",
+                    file
+                )
+                uris.add(uri)
+                mimeTypes.add(FileTypes.mimeOf(file.name))
+                val currentClip = clipData
+                if (currentClip == null) {
+                    clipData = ClipData.newRawUri(file.name, uri)
+                } else {
+                    currentClip.addItem(ClipData.Item(uri))
+                }
+            } catch (_: Throwable) {
+                // Skip files that cannot be exposed through the provider.
             }
-            startActivity(Intent.createChooser(intent, "Abrir com"))
+        }
+        if (uris.isEmpty()) {
+            toast("Não foi possível preparar os arquivos para compartilhar.")
+            return
+        }
+        val mime = when {
+            mimeTypes.size == 1 -> mimeTypes.first()
+            mimeTypes.all { it.startsWith("image/") } -> "image/*"
+            mimeTypes.all { it.startsWith("video/") } -> "video/*"
+            mimeTypes.all { it.startsWith("audio/") } -> "audio/*"
+            mimeTypes.all { it == "application/pdf" } -> "application/pdf"
+            else -> "*/*"
+        }
+        val intent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uris.first())
+            }
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = mime
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+        }
+        intent.clipData = clipData
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(
+                Intent.createChooser(intent, getString(R.string.share_with))
+            )
+            finishSelection()
         } catch (_: Throwable) {
-            toast("Nenhum aplicativo encontrado para abrir este arquivo.")
+            toast("Nenhum aplicativo disponível para compartilhar.")
         }
     }
 
@@ -652,6 +989,7 @@ class MainActivity : AppCompatActivity() {
         selectedKeys.add(item.key)
         actionMode = startSupportActionMode(selectionCallback)
         adapter.updateSelection(true, selectedKeys)
+        galleryAdapter.updateSelection(true, selectedKeys)
         actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
     }
 
@@ -662,6 +1000,7 @@ class MainActivity : AppCompatActivity() {
             finishSelection()
         } else {
             adapter.updateSelection(selectionMode, selectedKeys)
+            galleryAdapter.updateSelection(selectionMode, selectedKeys)
             actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
             actionMode?.invalidate()
         }
@@ -678,6 +1017,7 @@ class MainActivity : AppCompatActivity() {
             // The mode may already be finishing.
         }
         adapter.updateSelection(false, emptySet())
+        galleryAdapter.updateSelection(false, emptySet())
     }
 
     private fun selectedItems(): List<UiItem> {
@@ -1221,10 +1561,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.3.0")
+            .setTitle("Amarelo Search 1.4.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
+                    "• Marque “Exibir como galeria” para reunir em uma só tela tudo o que você recebeu ou baixou, agrupado por data e origem (WhatsApp, Telegram, Downloads, Bluetooth…).\n" +
+                    "• A galeria tem filtros por tipo (imagens, vídeos, documentos, áudios e outros) e busca por nome ou origem.\n" +
+                    "• Toque em um arquivo para abrir o visualizador interno de fotos (com zoom), vídeos, áudios, PDFs e textos.\n" +
+                    "• Selecione vários arquivos e use “Compartilhar” para enviar todos de uma vez ao WhatsApp, e-mail etc.\n" +
+                    "• “Outros conteúdos” mostra apenas arquivos do usuário; dados de sistema e de apps ficam ocultos.\n" +
                     "• Imagens e vídeos aparecem com miniatura.\n" +
                     "• Na pasta Imagens, o botão “Selecionar imagens que não são fotos” detecta capturas, memes, documentos, gráficos e outras imagens que não são fotos.\n" +
                     "• Ainda na pasta Imagens, o botão “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
@@ -1339,6 +1684,7 @@ class MainActivity : AppCompatActivity() {
         items.forEach { selectedKeys.add(it.key) }
         actionMode = startSupportActionMode(selectionCallback)
         adapter.updateSelection(true, selectedKeys)
+        galleryAdapter.updateSelection(true, selectedKeys)
         actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
         toast(
             "${items.size} ${FileTypes.plural(items.size, "imagem selecionada", "imagens selecionadas")}."
@@ -1525,6 +1871,7 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val PREFS = "amarelo_search"
         const val KEY_OPTIMIZE = "optimize_tree"
+        const val KEY_GALLERY = "gallery_mode"
         const val KEY_LAST_REAL = "last_real_path"
     }
 }
