@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -89,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private var mediaFilterGeneration = 0
 
     private var permissionGranted = false
+    private var defaultManagerPromptShown = false
     private var searchView: SearchView? = null
     private var suppressCheckbox = false
 
@@ -159,6 +162,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        defaultManagerPromptShown =
+            savedInstanceState?.getBoolean(STATE_DEFAULT_MANAGER_PROMPTED) ?: false
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
@@ -220,11 +225,17 @@ class MainActivity : AppCompatActivity() {
                 render()
             }
         }
+        binding.root.post { maybeAskDefaultFileManager() }
     }
 
     override fun onPause() {
         super.onPause()
         currentRealDir?.let { prefs.edit().putString(KEY_LAST_REAL, it.absolutePath).apply() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_DEFAULT_MANAGER_PROMPTED, defaultManagerPromptShown)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -342,7 +353,6 @@ class MainActivity : AppCompatActivity() {
             } else {
                 render()
             }
-            if (!galleryMode) requestDefaultFileManager()
         }
 
         setupGalleryFilters()
@@ -1590,10 +1600,55 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Android does not expose a public "file manager" role on every version. When the
-     * gallery is turned off we explain the setting and open the default-apps screen
-     * (or the OEM role request, when it exists).
+     * Android does not expose a public "file manager" role on every version, so the
+     * app checks both the OEM role and the preferred folder handler. If it is not the
+     * default yet, it asks the user as soon as the app is opened.
      */
+    private fun maybeAskDefaultFileManager() {
+        if (defaultManagerPromptShown) return
+        if (!permissionGranted) return
+        if (isDefaultFileManager()) return
+        defaultManagerPromptShown = true
+        requestDefaultFileManager()
+    }
+
+    private fun isDefaultFileManager(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val roleManager = getSystemService(RoleManager::class.java)
+                val role = "android.app.role.FILE_MANAGER"
+                if (roleManager != null &&
+                    roleManager.isRoleAvailable(role) &&
+                    roleManager.isRoleHeld(role)
+                ) {
+                    return true
+                }
+            } catch (_: Throwable) {
+                // Some OEMs expose the role but reject the query.
+            }
+        }
+        val filters = ArrayList<IntentFilter>()
+        val components = ArrayList<ComponentName>()
+        try {
+            @Suppress("DEPRECATION")
+            packageManager.getPreferredActivities(filters, components, packageName)
+        } catch (_: Throwable) {
+            return false
+        }
+        val folderMimes = listOf(
+            "resource/folder",
+            "vnd.android.document/directory",
+            "inode/directory"
+        )
+        for (index in components.indices) {
+            if (components[index].packageName != packageName) continue
+            val filter = filters.getOrNull(index) ?: continue
+            if (!filter.hasAction(Intent.ACTION_VIEW)) continue
+            if (folderMimes.any { mime -> filter.hasDataType(mime) }) return true
+        }
+        return false
+    }
+
     private fun requestDefaultFileManager() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.default_file_manager)
@@ -1656,7 +1711,7 @@ class MainActivity : AppCompatActivity() {
                     "• Na galeria, “Selecionar gifs e figurinhas” reúne os dois tipos. Toque de novo no botão ativo para limpar o filtro.\n" +
                     "• A galeria também oferece “Excluir arquivos webp” e “Excluir arquivos .opus”, com confirmação, quantidade e tamanho total.\n" +
                     "• Na pasta Imagens, “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
-                    "• Ao desmarcar “Exibir como galeria”, o app pergunta se você quer torná-lo o gerenciador de arquivos padrão e abre as configurações do Android.\n" +
+                    "• Ao abrir o app, se ele ainda não for o gerenciador de arquivos padrão, o app pergunta se você deseja defini-lo e abre as configurações do Android.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
                     "• A árvore otimizada mostra apenas conteúdo do usuário: arquivos de sistema e dados privados de apps (bancos, configurações, caches, backups e chaves) são ocultados.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
@@ -2132,5 +2187,6 @@ class MainActivity : AppCompatActivity() {
         const val KEY_OPTIMIZE = "optimize_tree"
         const val KEY_GALLERY = "gallery_mode"
         const val KEY_LAST_REAL = "last_real_path"
+        const val STATE_DEFAULT_MANAGER_PROMPTED = "default_manager_prompted"
     }
 }

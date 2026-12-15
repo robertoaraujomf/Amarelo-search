@@ -33,8 +33,8 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
 - **Limpeza de mídia**: na pasta Imagens e na galeria, **Excluir arquivos
   webp** remove todos os `.webp` após confirmação. Na galeria, **Excluir
   arquivos .opus** faz o mesmo com os áudios `.opus`.
-- **Gerenciador de arquivos padrão**: ao desmarcar *Exibir como galeria*, o app
-  pergunta se deseja ser o gerenciador de arquivos padrão e abre a tela de
+- **Gerenciador de arquivos padrão**: ao abrir o app, se ele ainda não for o
+  gerenciador padrão, o app pergunta se deseja sê-lo e abre a tela de
   configurações do Android (a opção não existe em todas as versões).
 - **Visualizador interno**: fotos com zoom, vídeos, áudios, PDFs e textos são
   abertos dentro do app, com navegação para o arquivo anterior/próximo.
