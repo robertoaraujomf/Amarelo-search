@@ -177,6 +177,47 @@ object FileTypes {
     fun isVideo(name: String): Boolean =
         extensionOf(name) in videoExtensions || mimeOf(name).startsWith("video/")
 
+    /**
+     * WhatsApp saves animated GIFs received in chats as short MP4 files. They are not
+     * normal videos: they live under "WhatsApp Animated Gifs" or start with "GIF-".
+     * Real .gif images are also considered GIFs.
+     */
+    fun isGif(path: String, name: String): Boolean {
+        val extension = extensionOf(name)
+        if (extension == "gif" || extension == "gifv") return true
+        val lowerName = name.lowercase(Locale.ROOT)
+        if (lowerName.startsWith("gif-") || lowerName.startsWith("gif_")) return true
+        val lowerPath = path.lowercase(Locale.ROOT).replace('\\', '/')
+        return lowerPath.contains("/animated gifs/") ||
+            lowerPath.contains("/animated_gifs/") ||
+            lowerPath.contains("whatsapp animated gifs")
+    }
+
+    /**
+     * Stickers ("figurinhas") are stored as WebP images by WhatsApp and Telegram, or as
+     * .tgs animations by Telegram. The STK- prefix and the stickers folder are the
+     * reliable hints left by those apps.
+     */
+    fun isSticker(path: String, name: String): Boolean {
+        val extension = extensionOf(name)
+        if (extension == "tgs") return true
+        if (extension != "webp") return false
+        val lowerName = name.lowercase(Locale.ROOT)
+        if (lowerName.startsWith("stk-") || lowerName.startsWith("stk_") ||
+            lowerName.contains("sticker") || lowerName.contains("figurinha")
+        ) {
+            return true
+        }
+        val lowerPath = path.lowercase(Locale.ROOT).replace('\\', '/')
+        return lowerPath.contains("/stickers/") ||
+            lowerPath.contains("whatsapp stickers") ||
+            lowerPath.contains("telegram stickers") ||
+            lowerPath.contains("/figurinhas/")
+    }
+
+    fun isGifOrSticker(path: String, name: String): Boolean =
+        isGif(path, name) || isSticker(path, name)
+
     private val systemFileNames = setOf(
         "thumbs.db", "ehthumbs.db", "desktop.ini", ".ds_store", ".directory",
         ".nomedia", "autorun.inf", "boot.ini", "pagefile.sys", "hiberfil.sys",

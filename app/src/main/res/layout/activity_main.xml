@@ -258,6 +258,28 @@
                     app:strokeColor="@color/line" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/selectStickers"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/paper"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:text="@string/select_stickers"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ink"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_auto_select"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/amarelo_dark"
+                    app:strokeColor="@color/line" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/deleteWebp"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="match_parent"
@@ -276,6 +298,72 @@
                     app:iconGravity="textStart"
                     app:iconPadding="6dp"
                     app:iconTint="@color/danger"
+                    app:strokeColor="@color/line" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/selectGifs"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/paper"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:text="@string/select_gifs"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ink"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_auto_select"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/amarelo_dark"
+                    app:strokeColor="@color/line" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/deleteOpus"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/paper"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:text="@string/delete_opus"
+                    android:textAllCaps="false"
+                    android:textColor="@color/danger"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_delete"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/danger"
+                    app:strokeColor="@color/line" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/selectGifsStickers"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/paper"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:text="@string/select_gifs_stickers"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ink"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_auto_select"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/amarelo_dark"
                     app:strokeColor="@color/line" />
             </LinearLayout>
         </LinearLayout>

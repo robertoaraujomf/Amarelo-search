@@ -1,22 +1,27 @@
 package com.amarelo.search
 
-import android.content.res.ColorStateList
+import android.animation.ObjectAnimator
+import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.amarelo.search.databinding.ItemGalleryBinding
 import com.amarelo.search.databinding.ItemGalleryHeaderBinding
 
 /**
- * Grid adapter used by the unified gallery. Day headers span the whole row; each file
- * card shows a thumbnail, origin and receipt time. Selection works exactly like the
- * regular list, so bulk share/move/delete keep working.
+ * Mosaic grid used by the unified gallery. Day headers span the whole row; file cards
+ * have different heights, soft gradients, rounded corners and a subtle pulsing glow.
+ * Selection works exactly like the regular list, so bulk share/move/delete keep working.
  */
 class GalleryAdapter(
     private val onClick: (UiItem) -> Unit,
@@ -47,9 +52,34 @@ class GalleryAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
-            is GalleryRow.Header -> (holder as HeaderHolder).bind(row)
+            is GalleryRow.Header -> {
+                (holder.itemView.layoutParams as? StaggeredGridLayoutManager.LayoutParams)
+                    ?.isFullSpan = true
+                (holder as HeaderHolder).bind(row)
+            }
             is GalleryRow.Entry -> (holder as EntryHolder).bind(row)
         }
+    }
+
+    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        when (holder) {
+            is HeaderHolder -> {
+                (holder.itemView.layoutParams as? StaggeredGridLayoutManager.LayoutParams)
+                    ?.isFullSpan = true
+            }
+            is EntryHolder -> holder.startPulse()
+        }
+    }
+
+    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
+        if (holder is EntryHolder) holder.stopPulse()
+        super.onViewDetachedFromWindow(holder)
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is EntryHolder) holder.stopPulse()
+        super.onViewRecycled(holder)
     }
 
     private class HeaderHolder(private val binding: ItemGalleryHeaderBinding) :
@@ -62,6 +92,27 @@ class GalleryAdapter(
 
     private inner class EntryHolder(private val binding: ItemGalleryBinding) :
         RecyclerView.ViewHolder(binding.root) {
+
+        private var pulseAnimator: ObjectAnimator? = null
+
+        fun startPulse() {
+            if (pulseAnimator != null) return
+            binding.glow.alpha = 0f
+            val seed = bindingAdapterPosition.coerceAtLeast(0) % 5
+            pulseAnimator = ObjectAnimator.ofFloat(binding.glow, View.ALPHA, 0.08f, 0.34f).apply {
+                duration = 1600L + seed * 180L
+                repeatMode = ObjectAnimator.REVERSE
+                repeatCount = ObjectAnimator.INFINITE
+                interpolator = AccelerateDecelerateInterpolator()
+                start()
+            }
+        }
+
+        fun stopPulse() {
+            pulseAnimator?.cancel()
+            pulseAnimator = null
+            binding.glow.alpha = 0f
+        }
 
         fun bind(row: GalleryRow.Entry) {
             val item = row.item
@@ -84,18 +135,21 @@ class GalleryAdapter(
             binding.thumb.tag = null
             binding.icon.visibility = View.VISIBLE
             binding.icon.setColorFilter(accent)
+            binding.thumbFrame.updateLayoutParams {
+                height = thumbHeight(item, context)
+            }
+            binding.thumbFrame.background = mosaicBackground(accent, context)
 
             val isVideo = item.category == FileCategory.VIDEOS || FileTypes.isVideo(item.name)
             val isImage = !isVideo && (item.category == FileCategory.IMAGES ||
                 FileTypes.isImage(item.name))
             val path = item.realPath
+            val gif = path != null && FileTypes.isGif(path, item.name)
+            val sticker = path != null && FileTypes.isSticker(path, item.name)
             if (path != null && (isImage || isVideo)) {
-                binding.thumbFrame.backgroundTintList =
-                    ColorStateList.valueOf(ContextCompat.getColor(context, R.color.cream_dark))
-                binding.badge.visibility = View.GONE
                 binding.thumb.tag = path
-                val target = (context.resources.displayMetrics.density * 150).toInt()
-                    .coerceAtLeast(220)
+                val target = (context.resources.displayMetrics.density * 220).toInt()
+                    .coerceAtLeast(260)
                 val onLoaded = { bitmap: android.graphics.Bitmap? ->
                     if (bitmap != null && binding.thumb.tag == path) {
                         binding.thumb.setImageBitmap(bitmap)
@@ -108,19 +162,25 @@ class GalleryAdapter(
                 } else {
                     ThumbnailLoader.load(path, target, onLoaded)
                 }
+                if (gif || sticker) {
+                    binding.badge.visibility = View.VISIBLE
+                    binding.badge.text = if (sticker) "FIGURINHA" else "GIF"
+                } else {
+                    binding.badge.visibility = View.GONE
+                }
             } else {
-                binding.thumbFrame.backgroundTintList =
-                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 0x16))
                 val extension = FileTypes.extensionOf(item.name).uppercase()
                 binding.badge.visibility = if (extension.isBlank()) View.GONE else View.VISIBLE
                 binding.badge.text = extension.take(5)
             }
 
             binding.card.strokeWidth = if (selected) dp(context, 2f) else dp(context, 1f)
-            binding.card.strokeColor = ContextCompat.getColor(
-                context,
-                if (selected) R.color.amarelo_dark else R.color.line
-            )
+            binding.card.strokeColor = if (selected) {
+                ContextCompat.getColor(context, R.color.amarelo_dark)
+            } else {
+                ColorUtils.setAlphaComponent(accent, 0x4D)
+            }
+            binding.card.cardElevation = dp(context, if (selected) 8f else 4f).toFloat()
             binding.card.setCardBackgroundColor(
                 ContextCompat.getColor(
                     context,
@@ -159,6 +219,40 @@ class GalleryAdapter(
                 FileCategory.DOCUMENTS -> ContextCompat.getColor(context, R.color.accent_document)
                 FileCategory.AUDIO -> ContextCompat.getColor(context, R.color.accent_audio)
                 FileCategory.OTHER, null -> ContextCompat.getColor(context, R.color.accent_other)
+            }
+        }
+
+        /** Varying heights are what turn the grid into a modern mosaic. */
+        private fun thumbHeight(item: UiItem, context: Context): Int {
+            val seed = (item.key.hashCode() and 0x7fffffff) % 6
+            val dp = when (item.category) {
+                FileCategory.IMAGES -> when (seed) {
+                    0, 3 -> 205
+                    1, 4 -> 160
+                    else -> 182
+                }
+                FileCategory.VIDEOS -> when (seed) {
+                    0 -> 215
+                    1 -> 168
+                    else -> 192
+                }
+                else -> when (seed) {
+                    0, 1 -> 150
+                    2, 3 -> 128
+                    else -> 138
+                }
+            }
+            return (dp * context.resources.displayMetrics.density).toInt()
+        }
+
+        private fun mosaicBackground(accent: Int, context: Context): GradientDrawable {
+            val start = ColorUtils.blendARGB(accent, Color.WHITE, 0.82f)
+            val center = ColorUtils.blendARGB(accent, Color.WHITE, 0.93f)
+            return GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(start, center, Color.WHITE)
+            ).apply {
+                cornerRadius = dp(context, 16f).toFloat()
             }
         }
 

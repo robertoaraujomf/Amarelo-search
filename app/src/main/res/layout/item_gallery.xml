@@ -4,13 +4,13 @@
     android:id="@+id/card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="3dp"
+    android:layout_margin="5dp"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     app:cardBackgroundColor="@color/paper"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="0dp"
+    app:cardCornerRadius="18dp"
+    app:cardElevation="3dp"
     app:strokeColor="@color/line"
     app:strokeWidth="1dp">
 
@@ -21,9 +21,9 @@
         <FrameLayout
             android:id="@+id/thumbFrame"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="170dp"
             android:background="@color/cream_dark"
-            app:layout_constraintDimensionRatio="1:1"
+            android:clipToOutline="true"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
@@ -38,11 +38,27 @@
 
             <ImageView
                 android:id="@+id/icon"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_file" />
+
+            <View
+                android:id="@+id/glow"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_mosaic_glow"
+                android:clickable="false"
+                android:focusable="false" />
+
+            <View
+                android:id="@+id/shine"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_mosaic_shine"
+                android:clickable="false"
+                android:focusable="false" />
 
             <TextView
                 android:id="@+id/badge"

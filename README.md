@@ -21,6 +21,21 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
   Downloads, Câmera, Bluetooth, pasta de origem…). Tem filtros por tipo e busca
   por nome ou origem, para encontrar rapidamente PDFs ou fotos recebidas sem
   navegar por `Android › media › com.whatsapp › WhatsApp › Media`.
+- **Galeria em mosaico**: os arquivos aparecem em um mosaico moderno, com
+  molduras arredondadas, degradês, sombras, brilho e miniaturas de tamanhos
+  variados.
+- **GIFs e figurinhas do WhatsApp**: o app reconhece GIFs salvos como vídeo
+  (`.mp4` em *WhatsApp Animated Gifs* ou com prefixo `GIF-`) e figurinhas
+  salvas como imagem (`.webp`/`.tgs` com prefixo `STK-` ou em pastas de
+  figurinhas). Os botões **Selecionar gifs** (Vídeos), **Selecionar
+  figurinhas** (Imagens) e **Selecionar gifs e figurinhas** (galeria) agem como
+  filtros: mostram apenas os arquivos identificados e ocultam o restante.
+- **Limpeza de mídia**: na pasta Imagens e na galeria, **Excluir arquivos
+  webp** remove todos os `.webp` após confirmação. Na galeria, **Excluir
+  arquivos .opus** faz o mesmo com os áudios `.opus`.
+- **Gerenciador de arquivos padrão**: ao desmarcar *Exibir como galeria*, o app
+  pergunta se deseja ser o gerenciador de arquivos padrão e abre a tela de
+  configurações do Android (a opção não existe em todas as versões).
 - **Visualizador interno**: fotos com zoom, vídeos, áudios, PDFs e textos são
   abertos dentro do app, com navegação para o arquivo anterior/próximo.
   Formatos do Office e outros tipos sem renderização nativa oferecem
@@ -34,9 +49,9 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
 - Cada arquivo mostra de qual pasta do armazenamento original ele veio.
 - Toda listagem de arquivos e pastas fica em **ordem alfabética** (A–Z).
 - Na pasta **Imagens**, o botão **Selecionar imagens que não são fotos** analisa
-  o conteúdo no próprio aparelho e seleciona automaticamente capturas de tela,
-  memes, figurinhas, documentos digitalizados, gráficos, logos e imagens
-  semelhantes, para revisão antes de mover ou excluir.
+  o conteúdo no próprio aparelho e, como filtro, deixa visíveis apenas capturas
+  de tela, memes, figurinhas, documentos digitalizados, gráficos, logos e
+  imagens semelhantes.
 - Ainda na pasta **Imagens**, o botão **Excluir arquivos webp** apaga
   definitivamente todos os arquivos `.webp` do armazenamento original (e das
   duas árvores), após uma confirmação com quantidade e tamanho total.
@@ -64,7 +79,7 @@ Requisitos: JDK 17 e Android SDK 34.
 ```
 
 Os APKs ficam em `app/build/outputs/apk/`. A versão pronta para instalar é
-copiada para `dist/AmareloSearch-1.4.0.apk` e anexada à tag `v1.4.0`.
+copiada para `dist/AmareloSearch-1.5.0.apk` e anexada à tag `v1.5.0`.
 
 ## Estrutura
 

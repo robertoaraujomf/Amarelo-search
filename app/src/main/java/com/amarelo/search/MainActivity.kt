@@ -1,11 +1,13 @@
 package com.amarelo.search
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -33,8 +35,9 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
+import com.google.android.material.button.MaterialButton
 import com.amarelo.search.databinding.ActivityMainBinding
 import com.amarelo.search.databinding.DialogInputBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -76,8 +79,14 @@ class MainActivity : AppCompatActivity() {
     private var lastProgressUpdate = 0L
 
     private var nonPhotoScanning = false
-    private var nonPhotoGeneration = 0
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private enum class MediaFilter { NONE, NON_PHOTO, STICKERS, GIFS, GIFS_AND_STICKERS }
+
+    private var mediaFilter = MediaFilter.NONE
+    private var nonPhotoPaths: Set<String> = emptySet()
+    private var nonPhotoPathsIndex: FileIndex? = null
+    private var mediaFilterGeneration = 0
 
     private var permissionGranted = false
     private var searchView: SearchView? = null
@@ -171,8 +180,12 @@ class MainActivity : AppCompatActivity() {
         setupCheckbox()
         binding.grantButton.setOnClickListener { requestStorageAccess() }
         binding.fab.setOnClickListener { showNewFolderDialog() }
-        binding.selectNonPhotos.setOnClickListener { selectNonPhotos() }
+        binding.selectNonPhotos.setOnClickListener { toggleNonPhotoFilter() }
+        binding.selectStickers.setOnClickListener { toggleStickerFilter() }
+        binding.selectGifs.setOnClickListener { toggleGifFilter() }
+        binding.selectGifsStickers.setOnClickListener { toggleGalleryMediaFilter() }
         binding.deleteWebp.setOnClickListener { confirmDeleteWebp() }
+        binding.deleteOpus.setOnClickListener { confirmDeleteOpus() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -295,6 +308,7 @@ class MainActivity : AppCompatActivity() {
             }
             finishSelection()
             clearSearchState()
+            resetMediaFilter()
             currentVirtualPath = ""
             virtualTree = null
             if (optimize) {
@@ -322,11 +336,13 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean(KEY_GALLERY, galleryMode).apply()
             finishSelection()
             clearSearchState()
+            resetMediaFilter()
             if (galleryMode && index == null) {
                 ensureIndex(force = false) { render() }
             } else {
                 render()
             }
+            if (!galleryMode) requestDefaultFileManager()
         }
 
         setupGalleryFilters()
@@ -464,7 +480,8 @@ class MainActivity : AppCompatActivity() {
             if (galleryMode) {
                 binding.galleryFilters.isVisible = true
                 binding.originFilter.isVisible = true
-                binding.imageTools.isVisible = false
+                binding.imageTools.isVisible = true
+                updateImageTools()
                 binding.fab.isVisible = false
                 binding.recycler.isVisible = true
                 showGalleryAdapter()
@@ -501,7 +518,9 @@ class MainActivity : AppCompatActivity() {
             }
             binding.fab.isVisible = path.isNotEmpty() && !tree.isConversationFolder(path)
             binding.fab.text = getString(R.string.new_folder) + " virtual"
-            binding.imageTools.isVisible = path == FileCategory.IMAGES.folderName
+            binding.imageTools.isVisible =
+                path == FileCategory.IMAGES.folderName || path == FileCategory.VIDEOS.folderName
+            updateImageTools()
             updateNavigationIcon(canGoUp())
         } else {
             virtualTree = null
@@ -543,7 +562,7 @@ class MainActivity : AppCompatActivity() {
             binding.recycler.adapter = adapter
         }
         val manager = binding.recycler.layoutManager
-        if (manager == null || manager is GridLayoutManager) {
+        if (manager !is LinearLayoutManager) {
             binding.recycler.layoutManager = LinearLayoutManager(this)
         }
     }
@@ -551,13 +570,11 @@ class MainActivity : AppCompatActivity() {
     private fun showGalleryAdapter() {
         val columns = galleryColumns()
         val manager = binding.recycler.layoutManager
-        if (manager !is GridLayoutManager || manager.spanCount != columns) {
-            binding.recycler.layoutManager = GridLayoutManager(this, columns).apply {
-                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int =
-                        if (galleryAdapter.getItemViewType(position) == 0) columns else 1
+        if (manager !is StaggeredGridLayoutManager || manager.spanCount != columns) {
+            binding.recycler.layoutManager =
+                StaggeredGridLayoutManager(columns, StaggeredGridLayoutManager.VERTICAL).apply {
+                    gapStrategy = StaggeredGridLayoutManager.GAP_HANDLING_NONE
                 }
-            }
         }
         if (binding.recycler.adapter !== galleryAdapter) {
             binding.recycler.adapter = galleryAdapter
@@ -614,7 +631,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val query = searchQuery.trim().lowercase(Locale.getDefault())
-        val filtered = if (query.isEmpty()) {
+        var filtered = if (query.isEmpty()) {
             baseItems
         } else {
             baseItems.filter { item ->
@@ -622,6 +639,7 @@ class MainActivity : AppCompatActivity() {
                     item.subtitle.lowercase(Locale.getDefault()).contains(query)
             }
         }
+        filtered = applyMediaFilter(filtered)
         currentItems = filtered
         adapter.submitList(filtered)
         adapter.updateSelection(selectionMode, selectedKeys)
@@ -630,9 +648,9 @@ class MainActivity : AppCompatActivity() {
         binding.emptyView.isVisible = empty
         binding.recycler.isVisible = !empty && permissionGranted
         if (empty) {
-            if (query.isNotEmpty()) {
+            if (query.isNotEmpty() || mediaFilter != MediaFilter.NONE) {
                 binding.emptyTitle.setText(R.string.no_results)
-                binding.emptyHint.setText(R.string.no_results_hint)
+                binding.emptyHint.text = "Nenhum arquivo corresponde ao filtro."
             } else {
                 binding.emptyTitle.setText(R.string.empty_title)
                 binding.emptyHint.text = if (optimize) {
@@ -656,7 +674,8 @@ class MainActivity : AppCompatActivity() {
             activeIndex.files,
             searchQuery,
             galleryFilter,
-            galleryOriginFilter
+            galleryOriginFilter,
+            mediaFilter == MediaFilter.GIFS_AND_STICKERS
         )
         val items = rows.filterIsInstance<GalleryRow.Entry>().map { it.item }
         baseItems = items
@@ -670,7 +689,8 @@ class MainActivity : AppCompatActivity() {
         if (empty) {
             val filtered = searchQuery.isNotBlank() ||
                 galleryFilter != null ||
-                galleryOriginFilter != null
+                galleryOriginFilter != null ||
+                mediaFilter != MediaFilter.NONE
             if (filtered) {
                 binding.emptyTitle.setText(R.string.no_results)
                 binding.emptyHint.text = "Nenhum arquivo recebido ou baixado corresponde ao filtro."
@@ -697,6 +717,13 @@ class MainActivity : AppCompatActivity() {
             val filterName = galleryFilter?.folderName
             if (filterName != null) append(" • ").append(filterName)
             galleryOriginFilter?.let { append(" • ").append(it) }
+            when (mediaFilter) {
+                MediaFilter.GIFS_AND_STICKERS -> append(" • Gifs e figurinhas")
+                MediaFilter.GIFS -> append(" • Gifs")
+                MediaFilter.STICKERS -> append(" • Figurinhas")
+                MediaFilter.NON_PHOTO -> append(" • Imagens que não são fotos")
+                MediaFilter.NONE -> Unit
+            }
             append("   •   Galeria unificada por data e origem")
         }
         actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
@@ -847,6 +874,7 @@ class MainActivity : AppCompatActivity() {
         suppressCheckbox = false
         finishSelection()
         clearSearchState()
+        resetMediaFilter()
         if (enabled && index == null) {
             ensureIndex(force = false) { render() }
         } else {
@@ -857,6 +885,7 @@ class MainActivity : AppCompatActivity() {
     private fun navigateVirtual(path: String) {
         finishSelection()
         clearSearchState()
+        resetMediaFilter()
         galleryMode = false
         resetOriginFilter()
         suppressCheckbox = true
@@ -870,6 +899,7 @@ class MainActivity : AppCompatActivity() {
     private fun navigateReal(dir: File) {
         finishSelection()
         clearSearchState()
+        resetMediaFilter()
         currentRealDir = dir
         prefs.edit().putString(KEY_LAST_REAL, dir.absolutePath).apply()
         render()
@@ -1559,20 +1589,74 @@ class MainActivity : AppCompatActivity() {
         builder.show()
     }
 
+    /**
+     * Android does not expose a public "file manager" role on every version. When the
+     * gallery is turned off we explain the setting and open the default-apps screen
+     * (or the OEM role request, when it exists).
+     */
+    private fun requestDefaultFileManager() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.default_file_manager)
+            .setMessage(R.string.default_file_manager_message)
+            .setPositiveButton(R.string.open_settings) { _, _ -> launchDefaultAppsSettings() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun launchDefaultAppsSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val roleManager = getSystemService(RoleManager::class.java)
+                val role = "android.app.role.FILE_MANAGER"
+                if (roleManager != null &&
+                    roleManager.isRoleAvailable(role) &&
+                    !roleManager.isRoleHeld(role)
+                ) {
+                    startActivity(roleManager.createRequestRoleIntent(role))
+                    return
+                }
+            } catch (_: Throwable) {
+                // Fall through to the regular Android settings.
+            }
+        }
+        val candidates = listOf(
+            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            ),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Throwable) {
+                // Try the next settings screen.
+            }
+        }
+        toast("Não foi possível abrir as configurações do Android.")
+    }
+
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.4.0")
+            .setTitle("Amarelo Search 1.5.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
                     "• Marque “Exibir como galeria” para reunir em uma só tela tudo o que você recebeu ou baixou, agrupado por data e origem (WhatsApp, Telegram, Downloads, Bluetooth…).\n" +
+                    "• A galeria exibe os arquivos em mosaico, com molduras arredondadas, degradês, sombras e brilho suave.\n" +
                     "• A galeria tem filtros por tipo (imagens, vídeos, documentos, áudios e outros) e busca por nome ou origem.\n" +
                     "• Toque em um arquivo para abrir o visualizador interno de fotos (com zoom), vídeos, áudios, PDFs e textos.\n" +
                     "• Selecione vários arquivos e use “Compartilhar” para enviar todos de uma vez ao WhatsApp, e-mail etc.\n" +
                     "• “Outros conteúdos” mostra apenas arquivos do usuário; dados de sistema e de apps ficam ocultos.\n" +
                     "• Imagens e vídeos aparecem com miniatura.\n" +
-                    "• Na pasta Imagens, o botão “Selecionar imagens que não são fotos” detecta capturas, memes, documentos, gráficos e outras imagens que não são fotos.\n" +
-                    "• Ainda na pasta Imagens, o botão “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
+                    "• Na pasta Imagens, “Selecionar imagens que não são fotos” e “Selecionar figurinhas” funcionam como filtros: só os arquivos identificados ficam visíveis, e o restante é ocultado.\n" +
+                    "• Na pasta Vídeos, “Selecionar gifs” mostra apenas os GIFs do WhatsApp (salvos como vídeo).\n" +
+                    "• Na galeria, “Selecionar gifs e figurinhas” reúne os dois tipos. Toque de novo no botão ativo para limpar o filtro.\n" +
+                    "• A galeria também oferece “Excluir arquivos webp” e “Excluir arquivos .opus”, com confirmação, quantidade e tamanho total.\n" +
+                    "• Na pasta Imagens, “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
+                    "• Ao desmarcar “Exibir como galeria”, o app pergunta se você quer torná-lo o gerenciador de arquivos padrão e abre as configurações do Android.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
                     "• A árvore otimizada mostra apenas conteúdo do usuário: arquivos de sistema e dados privados de apps (bancos, configurações, caches, backups e chaves) são ocultados.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
@@ -1616,53 +1700,221 @@ class MainActivity : AppCompatActivity() {
         ensureIndex(force = true) { render() }
     }
 
-    /**
-     * Runs the on-device non-photo detector over the images shown in "Imagens" and
-     * starts a selection with every match, so the user can review before acting.
-     */
-    private fun selectNonPhotos() {
-        if (!permissionGranted) return
-        if (!optimize || currentVirtualPath != FileCategory.IMAGES.folderName) return
+    private fun isInImagesFolder(): Boolean =
+        optimize && !galleryMode && currentVirtualPath == FileCategory.IMAGES.folderName
 
-        val candidates = currentItems.filter {
-            it.kind == ItemKind.VIRTUAL_FILE && FileTypes.isImage(it.name)
+    private fun isInVideosFolder(): Boolean =
+        optimize && !galleryMode && currentVirtualPath == FileCategory.VIDEOS.folderName
+
+    /**
+     * "Selecionar..." buttons work as filters: only the matching files stay visible and
+     * everything else is hidden. Clicking the active button again clears the filter.
+     */
+    private fun updateImageTools() {
+        val images = isInImagesFolder()
+        val videos = isInVideosFolder()
+        val gallery = optimize && galleryMode
+
+        binding.imageTools.isVisible = images || videos || gallery
+        binding.selectNonPhotos.isVisible = images
+        binding.selectStickers.isVisible = images
+        binding.deleteWebp.isVisible = images || gallery
+        binding.selectGifs.isVisible = videos
+        binding.selectGifsStickers.isVisible = gallery
+        binding.deleteOpus.isVisible = gallery
+
+        setFilterButtonState(
+            binding.selectNonPhotos,
+            mediaFilter == MediaFilter.NON_PHOTO,
+            R.string.select_non_photos
+        )
+        setFilterButtonState(
+            binding.selectStickers,
+            mediaFilter == MediaFilter.STICKERS,
+            R.string.select_stickers
+        )
+        setFilterButtonState(
+            binding.selectGifs,
+            mediaFilter == MediaFilter.GIFS,
+            R.string.select_gifs
+        )
+        setFilterButtonState(
+            binding.selectGifsStickers,
+            mediaFilter == MediaFilter.GIFS_AND_STICKERS,
+            R.string.select_gifs_stickers
+        )
+    }
+
+    private fun setFilterButtonState(button: MaterialButton, active: Boolean, labelRes: Int) {
+        val label = getString(labelRes)
+        button.text = if (active) "✓  $label" else label
+        button.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (active) R.color.amarelo_soft else R.color.paper)
+        )
+        button.strokeColor = ColorStateList.valueOf(
+            ContextCompat.getColor(this, if (active) R.color.amarelo_dark else R.color.line)
+        )
+    }
+
+    private fun resetMediaFilter() {
+        mediaFilter = MediaFilter.NONE
+        mediaFilterGeneration++
+        nonPhotoScanning = false
+        if (::binding.isInitialized) {
+            binding.selectNonPhotos.isEnabled = true
+            updateImageTools()
+        }
+    }
+
+    private fun toggleNonPhotoFilter() {
+        if (!permissionGranted || !isInImagesFolder()) return
+        if (mediaFilter == MediaFilter.NON_PHOTO) {
+            mediaFilter = MediaFilter.NONE
+            updateImageTools()
+            applyFilterAndSubmit()
+            return
+        }
+        val activeIndex = index
+        if (activeIndex == null) {
+            toast("Aguarde a indexação dos arquivos.")
+            return
+        }
+        if (nonPhotoPathsIndex === activeIndex && nonPhotoPaths.isNotEmpty()) {
+            mediaFilter = MediaFilter.NON_PHOTO
+            updateImageTools()
+            applyFilterAndSubmit()
+            return
+        }
+
+        val candidates = baseItems.filter {
+            it.kind == ItemKind.VIRTUAL_FILE && it.file != null && FileTypes.isImage(it.name)
         }
         if (candidates.isEmpty()) {
             toast("Nenhuma imagem nesta pasta para analisar.")
             return
         }
 
-        val generation = ++nonPhotoGeneration
+        val generation = ++mediaFilterGeneration
         nonPhotoScanning = true
         binding.selectNonPhotos.isEnabled = false
         showProgress("Analisando imagens… 0/${candidates.size}")
 
         Thread {
-            val matches = ArrayList<UiItem>()
-            candidates.forEachIndexed { index, item ->
+            val matches = HashSet<String>(candidates.size)
+            candidates.forEachIndexed { position, item ->
                 val file = item.file
                 if (file != null && ImageClassifier.isNonPhoto(file)) {
-                    matches.add(item)
+                    matches.add(file.path)
                 }
-                publishNonPhotoProgress(generation, index + 1, candidates.size)
+                publishNonPhotoProgress(generation, position + 1, candidates.size)
             }
             runOnUiThread {
-                if (generation != nonPhotoGeneration) return@runOnUiThread
+                if (generation != mediaFilterGeneration) return@runOnUiThread
                 nonPhotoScanning = false
                 hideProgress()
                 binding.selectNonPhotos.isEnabled = true
-                if (!optimize || currentVirtualPath != FileCategory.IMAGES.folderName) {
+                nonPhotoPaths = matches
+                nonPhotoPathsIndex = activeIndex
+                if (!isInImagesFolder()) {
                     render()
                     return@runOnUiThread
                 }
                 if (matches.isEmpty()) {
-                    render()
                     toast("Nenhuma imagem que não seja foto foi encontrada.")
-                } else {
-                    selectItems(matches)
+                    render()
+                    return@runOnUiThread
                 }
+                mediaFilter = MediaFilter.NON_PHOTO
+                updateImageTools()
+                applyFilterAndSubmit()
+                toast(
+                    "${matches.size} " +
+                        FileTypes.plural(matches.size, "imagem em exibição", "imagens em exibição") + "."
+                )
             }
         }.start()
+    }
+
+    private fun toggleStickerFilter() {
+        if (!permissionGranted || !isInImagesFolder()) return
+        if (mediaFilter == MediaFilter.STICKERS) {
+            mediaFilter = MediaFilter.NONE
+            updateImageTools()
+            applyFilterAndSubmit()
+            return
+        }
+        val matches = baseItems.count {
+            val path = it.realPath
+            path != null && FileTypes.isSticker(path, it.name)
+        }
+        if (matches == 0) {
+            toast("Nenhuma figurinha foi encontrada nesta pasta.")
+            return
+        }
+        mediaFilter = MediaFilter.STICKERS
+        updateImageTools()
+        applyFilterAndSubmit()
+        toast("$matches ${FileTypes.plural(matches, "figurinha em exibição", "figurinhas em exibição")}.")
+    }
+
+    private fun toggleGifFilter() {
+        if (!permissionGranted || !isInVideosFolder()) return
+        if (mediaFilter == MediaFilter.GIFS) {
+            mediaFilter = MediaFilter.NONE
+            updateImageTools()
+            applyFilterAndSubmit()
+            return
+        }
+        val matches = baseItems.count {
+            val path = it.realPath
+            path != null && FileTypes.isGif(path, it.name)
+        }
+        if (matches == 0) {
+            toast("Nenhum gif foi encontrado nesta pasta.")
+            return
+        }
+        mediaFilter = MediaFilter.GIFS
+        updateImageTools()
+        applyFilterAndSubmit()
+        toast("$matches ${FileTypes.plural(matches, "gif em exibição", "gifs em exibição")}.")
+    }
+
+    private fun toggleGalleryMediaFilter() {
+        if (!permissionGranted || !optimize || !galleryMode) return
+        if (mediaFilter == MediaFilter.GIFS_AND_STICKERS) {
+            mediaFilter = MediaFilter.NONE
+            updateImageTools()
+            applyFilterAndSubmit()
+            return
+        }
+        val matches = index?.files?.count {
+            FileTypes.isGifOrSticker(it.path, it.name)
+        } ?: 0
+        if (matches == 0) {
+            toast("Nenhum gif ou figurinha foi encontrado.")
+            return
+        }
+        mediaFilter = MediaFilter.GIFS_AND_STICKERS
+        updateImageTools()
+        applyFilterAndSubmit()
+        toast(
+            "$matches " +
+                FileTypes.plural(matches, "gif/figurinha em exibição", "gifs/figurinhas em exibição") + "."
+        )
+    }
+
+    private fun applyMediaFilter(items: List<UiItem>): List<UiItem> {
+        if (mediaFilter == MediaFilter.NONE) return items
+        return items.filter { item ->
+            val path = item.realPath ?: return@filter false
+            when (mediaFilter) {
+                MediaFilter.NONE -> true
+                MediaFilter.NON_PHOTO -> path in nonPhotoPaths
+                MediaFilter.STICKERS -> FileTypes.isSticker(path, item.name)
+                MediaFilter.GIFS -> FileTypes.isGif(path, item.name)
+                MediaFilter.GIFS_AND_STICKERS -> FileTypes.isGifOrSticker(path, item.name)
+            }
+        }
     }
 
     private fun publishNonPhotoProgress(generation: Int, done: Int, total: Int) {
@@ -1670,59 +1922,61 @@ class MainActivity : AppCompatActivity() {
         if (done != total && now - lastProgressUpdate < 160) return
         lastProgressUpdate = now
         mainHandler.post {
-            if (nonPhotoScanning && generation == nonPhotoGeneration) {
+            if (nonPhotoScanning && generation == mediaFilterGeneration) {
                 binding.progressText.text = "Analisando imagens… $done/$total"
             }
         }
     }
 
-    private fun selectItems(items: List<UiItem>) {
-        if (items.isEmpty()) return
-        finishSelection()
-        selectionMode = true
-        selectedKeys.clear()
-        items.forEach { selectedKeys.add(it.key) }
-        actionMode = startSupportActionMode(selectionCallback)
-        adapter.updateSelection(true, selectedKeys)
-        galleryAdapter.updateSelection(true, selectedKeys)
-        actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
-        toast(
-            "${items.size} ${FileTypes.plural(items.size, "imagem selecionada", "imagens selecionadas")}."
-        )
-    }
-
     /**
-     * Deletes every .webp image found in the index. The button only exists inside
-     * "Imagens", and the action is irreversible, so the user must confirm first.
+     * Deletes every .webp image found in the index. Shown inside "Imagens" and in the
+     * gallery. The action is irreversible, so the user must confirm first.
      */
     private fun confirmDeleteWebp() {
-        if (!permissionGranted) return
-        if (!optimize || currentVirtualPath != FileCategory.IMAGES.folderName) return
+        val allowed = galleryMode ||
+            (optimize && !galleryMode && currentVirtualPath == FileCategory.IMAGES.folderName)
+        if (!allowed) return
+        confirmDeleteExtension("webp")
+    }
 
+    /** Deletes every .opus audio found in the index; available in gallery mode. */
+    private fun confirmDeleteOpus() {
+        if (!galleryMode) return
+        confirmDeleteExtension("opus")
+    }
+
+    private fun confirmDeleteExtension(extension: String) {
+        if (!permissionGranted) return
         val activeIndex = index
         if (activeIndex == null) {
             toast("Aguarde a indexação dos arquivos.")
             return
         }
         val candidates = activeIndex.files.filter {
-            FileTypes.extensionOf(it.name) == "webp"
+            FileTypes.extensionOf(it.name) == extension
         }
         if (candidates.isEmpty()) {
-            toast("Nenhum arquivo webp foi encontrado.")
+            toast("Nenhum arquivo .$extension foi encontrado.")
             return
         }
         val totalSize = candidates.sumOf { it.size }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(
                 "Excluir ${candidates.size} " +
-                    FileTypes.plural(candidates.size, "arquivo webp", "arquivos webp") + "?"
+                    FileTypes.plural(
+                        candidates.size,
+                        "arquivo .$extension",
+                        "arquivos .$extension"
+                    ) + "?"
             )
             .setMessage(
-                "Todos os arquivos .webp (${FileTypes.formatSize(totalSize)}) serão excluídos " +
-                    "definitivamente do armazenamento original e das duas árvores. " +
+                "Todos os arquivos .$extension (${FileTypes.formatSize(totalSize)}) serão " +
+                    "excluídos definitivamente do armazenamento original e das duas árvores. " +
                     "Esta ação não pode ser desfeita."
             )
-            .setPositiveButton(R.string.delete) { _, _ -> performDeleteWebp(candidates) }
+            .setPositiveButton(R.string.delete) { _, _ ->
+                performDeleteExtension(candidates, extension)
+            }
             .setNegativeButton(R.string.cancel, null)
             .create()
         dialog.setOnShowListener {
@@ -1732,10 +1986,10 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun performDeleteWebp(candidates: List<IndexedFile>) {
+    private fun performDeleteExtension(candidates: List<IndexedFile>, extension: String) {
         finishSelection()
         val total = candidates.size
-        showProgress("Excluindo arquivos webp… 0/$total")
+        showProgress("Excluindo arquivos .$extension… 0/$total")
         Thread {
             var deleted = 0
             var failures = 0
@@ -1754,7 +2008,8 @@ class MainActivity : AppCompatActivity() {
                 if (position % 20 == 0 || position == total - 1) {
                     val done = position + 1
                     mainHandler.post {
-                        binding.progressText.text = "Excluindo arquivos webp… $done/$total"
+                        binding.progressText.text =
+                            "Excluindo arquivos .$extension… $done/$total"
                     }
                 }
             }
@@ -1763,6 +2018,8 @@ class MainActivity : AppCompatActivity() {
                     store.removeMovesUnder(path)
                     index = index?.let { repo.withDeleted(it, path) }
                 }
+                nonPhotoPaths = emptySet()
+                nonPhotoPathsIndex = null
                 hideProgress()
                 render()
                 val summary = buildString {
@@ -1770,8 +2027,8 @@ class MainActivity : AppCompatActivity() {
                     append(
                         FileTypes.plural(
                             deleted,
-                            "arquivo webp excluído",
-                            "arquivos webp excluídos"
+                            "arquivo .$extension excluído",
+                            "arquivos .$extension excluídos"
                         )
                     )
                     if (removedBytes > 0) {
@@ -1815,6 +2072,8 @@ class MainActivity : AppCompatActivity() {
                     (callback ?: { render() }).invoke()
                 } else {
                     index = built
+                    nonPhotoPaths = emptySet()
+                    nonPhotoPathsIndex = null
                     val callback = afterScan
                     afterScan = null
                     (callback ?: { render() }).invoke()

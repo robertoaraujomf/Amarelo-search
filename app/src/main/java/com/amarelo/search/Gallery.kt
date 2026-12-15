@@ -34,6 +34,7 @@ object Gallery {
     private var cachedFiles: List<IndexedFile>? = null
     private var cachedCategory: FileCategory? = null
     private var cachedOrigin: String? = null
+    private var cachedGifsAndStickers = false
     private var cachedEntries: List<GalleryRow.Entry> = emptyList()
 
     /**
@@ -45,10 +46,11 @@ object Gallery {
         files: List<IndexedFile>,
         query: String,
         categoryFilter: FileCategory?,
-        originFilter: String? = null
+        originFilter: String? = null,
+        gifsAndStickersOnly: Boolean = false
     ): List<GalleryRow> {
         val normalizedQuery = query.trim().lowercase(java.util.Locale.getDefault())
-        val entries = baseEntries(files, categoryFilter, originFilter)
+        val entries = baseEntries(files, categoryFilter, originFilter, gifsAndStickersOnly)
             .asSequence()
             .filter { entry ->
                 normalizedQuery.isEmpty() ||
@@ -119,23 +121,29 @@ object Gallery {
     private fun baseEntries(
         files: List<IndexedFile>,
         categoryFilter: FileCategory?,
-        originFilter: String?
+        originFilter: String?,
+        gifsAndStickersOnly: Boolean
     ): List<GalleryRow.Entry> {
         if (files === cachedFiles &&
             categoryFilter == cachedCategory &&
-            originFilter == cachedOrigin
+            originFilter == cachedOrigin &&
+            gifsAndStickersOnly == cachedGifsAndStickers
         ) {
             return cachedEntries
         }
         val entries = files.asSequence()
             .filter { file -> isVisibleInGallery(file) }
             .filter { file -> categoryFilter == null || file.category == categoryFilter }
+            .filter { file ->
+                !gifsAndStickersOnly || FileTypes.isGifOrSticker(file.path, file.name)
+            }
             .map { file -> toEntry(file) }
             .filter { entry -> originFilter == null || entry.originKey == originFilter }
             .toList()
         cachedFiles = files
         cachedCategory = categoryFilter
         cachedOrigin = originFilter
+        cachedGifsAndStickers = gifsAndStickersOnly
         cachedEntries = entries
         return entries
     }
