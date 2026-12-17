@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.media.MediaScannerConnection
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -37,10 +38,11 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.google.android.material.button.MaterialButton
 import com.amarelo.search.databinding.ActivityMainBinding
+import com.amarelo.search.databinding.DialogDefaultManagerBinding
 import com.amarelo.search.databinding.DialogInputBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
@@ -94,6 +96,12 @@ class MainActivity : AppCompatActivity() {
     private var defaultManagerPromptShown = false
     private var searchView: SearchView? = null
     private var suppressCheckbox = false
+    private var suppressSelectAll = false
+    private var galleryVisibleKeys: List<String> = emptyList()
+    private var lastGalleryFilterSignature: String? = null
+    private lateinit var googlePhotosSync: GooglePhotosSync
+    private var syncSnapshot: GooglePhotosSync.Snapshot? = null
+    private var awaitingGooglePhotosReturn = false
 
     private val storagePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -157,6 +165,7 @@ class MainActivity : AppCompatActivity() {
             actionMode = null
             adapter.updateSelection(false, emptySet())
             galleryAdapter.updateSelection(false, emptySet())
+            syncSelectAllCheckbox()
         }
     }
 
@@ -171,6 +180,7 @@ class MainActivity : AppCompatActivity() {
 
         store = VirtualStore(this)
         repo = FileRepository(this)
+        googlePhotosSync = GooglePhotosSync(this)
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         optimize = prefs.getBoolean(KEY_OPTIMIZE, false)
         galleryMode = prefs.getBoolean(KEY_GALLERY, false) && optimize
@@ -191,6 +201,10 @@ class MainActivity : AppCompatActivity() {
         binding.selectGifsStickers.setOnClickListener { toggleGalleryMediaFilter() }
         binding.deleteWebp.setOnClickListener { confirmDeleteWebp() }
         binding.deleteOpus.setOnClickListener { confirmDeleteOpus() }
+        binding.syncNow.setOnClickListener { syncAllUnsynced() }
+        binding.checkSelectAll.setOnCheckedChangeListener { _, checked ->
+            if (!suppressSelectAll) setAllVisibleSelection(checked)
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -224,6 +238,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 render()
             }
+        }
+        if (awaitingGooglePhotosReturn) {
+            awaitingGooglePhotosReturn = false
+            refreshSyncSnapshotAsync()
         }
         binding.root.post { maybeAskDefaultFileManager() }
     }
@@ -293,7 +311,11 @@ class MainActivity : AppCompatActivity() {
             if (selectionMode) toggleSelection(item) else startSelection(item)
         }
         adapter = FileListAdapter(onClick, onLongClick)
-        galleryAdapter = GalleryAdapter(onClick, onLongClick)
+        galleryAdapter = GalleryAdapter(
+            onClick,
+            onLongClick,
+            onToggleDay = { header, checked -> setDaySelection(header, checked) }
+        )
         binding.recycler.layoutManager = LinearLayoutManager(this)
         binding.recycler.adapter = adapter
     }
@@ -477,6 +499,8 @@ class MainActivity : AppCompatActivity() {
                 binding.imageTools.isVisible = false
                 binding.galleryFilters.isVisible = false
                 binding.originFilter.isVisible = false
+                binding.checkSelectAll.isVisible = false
+                binding.gallerySyncBar.isVisible = false
                 binding.footer.text = ""
                 setBreadcrumb(listOf(Crumb("Árvore otimizada", null)))
                 binding.toolbar.navigationIcon = null
@@ -491,6 +515,8 @@ class MainActivity : AppCompatActivity() {
                 binding.galleryFilters.isVisible = true
                 binding.originFilter.isVisible = true
                 binding.imageTools.isVisible = true
+                binding.checkSelectAll.isVisible = true
+                binding.gallerySyncBar.isVisible = true
                 updateImageTools()
                 binding.fab.isVisible = false
                 binding.recycler.isVisible = true
@@ -503,6 +529,8 @@ class MainActivity : AppCompatActivity() {
 
             binding.galleryFilters.isVisible = false
             binding.originFilter.isVisible = false
+            binding.checkSelectAll.isVisible = false
+            binding.gallerySyncBar.isVisible = false
             var path = currentVirtualPath
             if (path.isNotEmpty() && tree.folder(path) == null) {
                 path = tree.nearestExistingParent(path)
@@ -536,6 +564,8 @@ class MainActivity : AppCompatActivity() {
             virtualTree = null
             binding.galleryFilters.isVisible = false
             binding.originFilter.isVisible = false
+            binding.checkSelectAll.isVisible = false
+            binding.gallerySyncBar.isVisible = false
             var dir = currentRealDir
             val roots = if (index != null) index!!.roots else storageRoots
             if (dir == null || !dir.exists() || !dir.isDirectory) {
@@ -575,26 +605,45 @@ class MainActivity : AppCompatActivity() {
         if (manager !is LinearLayoutManager) {
             binding.recycler.layoutManager = LinearLayoutManager(this)
         }
+        if (binding.recycler.itemAnimator == null) {
+            binding.recycler.itemAnimator = DefaultItemAnimator()
+        }
+        val bottom = dp(96)
+        if (binding.recycler.paddingBottom != bottom) {
+            binding.recycler.setPadding(
+                binding.recycler.paddingLeft,
+                binding.recycler.paddingTop,
+                binding.recycler.paddingRight,
+                bottom
+            )
+        }
     }
 
     private fun showGalleryAdapter() {
-        val columns = galleryColumns()
         val manager = binding.recycler.layoutManager
-        if (manager !is StaggeredGridLayoutManager || manager.spanCount != columns) {
-            binding.recycler.layoutManager =
-                StaggeredGridLayoutManager(columns, StaggeredGridLayoutManager.VERTICAL).apply {
-                    gapStrategy = StaggeredGridLayoutManager.GAP_HANDLING_NONE
-                }
+        if (manager !is MosaicLayoutManager) {
+            binding.recycler.layoutManager = MosaicLayoutManager(
+                isHeader = { position -> galleryAdapter.isHeaderAt(position) },
+                aspectRatio = { position -> galleryAdapter.aspectRatioAt(position) }
+            )
         }
         if (binding.recycler.adapter !== galleryAdapter) {
             binding.recycler.adapter = galleryAdapter
         }
-    }
-
-    private fun galleryColumns(): Int {
-        val width = resources.displayMetrics.widthPixels
-        val target = (118 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        return (width / target).coerceIn(2, 4)
+        // Selection updates use payloads; disabling item animations keeps every card
+        // exactly in place instead of cross-fading or shifting while it is checked.
+        if (binding.recycler.itemAnimator != null) {
+            binding.recycler.itemAnimator = null
+        }
+        val bottom = dp(12)
+        if (binding.recycler.paddingBottom != bottom) {
+            binding.recycler.setPadding(
+                binding.recycler.paddingLeft,
+                binding.recycler.paddingTop,
+                binding.recycler.paddingRight,
+                bottom
+            )
+        }
     }
 
     private fun renderNoPermission() {
@@ -605,6 +654,8 @@ class MainActivity : AppCompatActivity() {
         binding.imageTools.isVisible = false
         binding.galleryFilters.isVisible = false
         binding.originFilter.isVisible = false
+        binding.checkSelectAll.isVisible = false
+        binding.gallerySyncBar.isVisible = false
         binding.footer.isVisible = false
         binding.progressOverlay.isVisible = false
         binding.breadcrumb.removeAllViews()
@@ -690,8 +741,17 @@ class MainActivity : AppCompatActivity() {
         val items = rows.filterIsInstance<GalleryRow.Entry>().map { it.item }
         baseItems = items
         currentItems = items
+        galleryVisibleKeys = items.map { it.key }
+        val signature = "$searchQuery|${galleryFilter?.name.orEmpty()}|" +
+            "${galleryOriginFilter.orEmpty()}|${mediaFilter.name}"
+        val resetScroll = lastGalleryFilterSignature != signature
+        lastGalleryFilterSignature = signature
+        galleryAdapter.updateSyncSnapshot(syncSnapshot)
         galleryAdapter.submitList(rows)
         galleryAdapter.updateSelection(selectionMode, selectedKeys)
+        if (resetScroll) binding.recycler.scrollToPosition(0)
+        syncSelectAllCheckbox()
+        updateSyncUi()
 
         val empty = items.isEmpty() && !scanning
         binding.emptyView.isVisible = empty
@@ -1027,10 +1087,8 @@ class MainActivity : AppCompatActivity() {
         selectionMode = true
         selectedKeys.clear()
         selectedKeys.add(item.key)
-        actionMode = startSupportActionMode(selectionCallback)
-        adapter.updateSelection(true, selectedKeys)
-        galleryAdapter.updateSelection(true, selectedKeys)
-        actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
+        ensureSelectionActionMode()
+        refreshSelectionUi()
     }
 
     private fun toggleSelection(item: UiItem) {
@@ -1039,11 +1097,75 @@ class MainActivity : AppCompatActivity() {
         if (selectedKeys.isEmpty()) {
             finishSelection()
         } else {
-            adapter.updateSelection(selectionMode, selectedKeys)
-            galleryAdapter.updateSelection(selectionMode, selectedKeys)
-            actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
-            actionMode?.invalidate()
+            refreshSelectionUi()
         }
+    }
+
+    private fun ensureSelectionActionMode() {
+        if (actionMode == null) actionMode = startSupportActionMode(selectionCallback)
+    }
+
+    private fun refreshSelectionUi() {
+        adapter.updateSelection(selectionMode, selectedKeys)
+        galleryAdapter.updateSelection(selectionMode, selectedKeys)
+        actionMode?.title = getString(R.string.selection_title, selectedKeys.size)
+        actionMode?.invalidate()
+        syncSelectAllCheckbox()
+    }
+
+    private fun setAllVisibleSelection(select: Boolean) {
+        if (!galleryMode) {
+            syncSelectAllCheckbox()
+            return
+        }
+        val keys = galleryVisibleKeys
+        if (keys.isEmpty()) {
+            syncSelectAllCheckbox()
+            return
+        }
+        if (select) {
+            selectionMode = true
+            selectedKeys.addAll(keys)
+        } else {
+            selectedKeys.removeAll(keys.toSet())
+        }
+        if (selectedKeys.isEmpty()) {
+            finishSelection()
+            return
+        }
+        ensureSelectionActionMode()
+        refreshSelectionUi()
+    }
+
+    private fun setDaySelection(header: GalleryRow.Header, checked: Boolean) {
+        if (!galleryMode) return
+        val keys = header.entryKeys
+        if (keys.isEmpty()) {
+            galleryAdapter.updateSelection(selectionMode, selectedKeys)
+            return
+        }
+        if (checked) {
+            selectionMode = true
+            selectedKeys.addAll(keys)
+        } else {
+            selectedKeys.removeAll(keys.toSet())
+        }
+        if (selectedKeys.isEmpty()) {
+            finishSelection()
+            return
+        }
+        ensureSelectionActionMode()
+        refreshSelectionUi()
+    }
+
+    private fun syncSelectAllCheckbox() {
+        if (!::binding.isInitialized) return
+        val keys = if (galleryMode && optimize) galleryVisibleKeys else emptyList()
+        val allSelected = keys.isNotEmpty() && keys.all { selectedKeys.contains(it) }
+        suppressSelectAll = true
+        binding.checkSelectAll.isChecked = allSelected
+        binding.checkSelectAll.isEnabled = keys.isNotEmpty()
+        suppressSelectAll = false
     }
 
     private fun finishSelection() {
@@ -1058,6 +1180,7 @@ class MainActivity : AppCompatActivity() {
         }
         adapter.updateSelection(false, emptySet())
         galleryAdapter.updateSelection(false, emptySet())
+        syncSelectAllCheckbox()
     }
 
     private fun selectedItems(): List<UiItem> {
@@ -1607,19 +1730,35 @@ class MainActivity : AppCompatActivity() {
     private fun maybeAskDefaultFileManager() {
         if (defaultManagerPromptShown) return
         if (!permissionGranted) return
+        if (!supportsDefaultFileManager()) return
+        if (prefs.getBoolean(KEY_DO_NOT_ASK_DEFAULT_MANAGER, false)) return
         if (isDefaultFileManager()) return
         defaultManagerPromptShown = true
         requestDefaultFileManager()
+    }
+
+    /**
+     * Only recent/OEM Android builds expose a role for a custom default file manager.
+     * On stock Android (including API 34) the role does not exist, so asking the user
+     * would lead to a non-existent permission; in that case the dialog is suppressed.
+     */
+    private fun supportsDefaultFileManager(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        return try {
+            val roleManager = getSystemService(RoleManager::class.java) ?: return false
+            roleManager.isRoleAvailable(ROLE_FILE_MANAGER)
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun isDefaultFileManager(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val roleManager = getSystemService(RoleManager::class.java)
-                val role = "android.app.role.FILE_MANAGER"
                 if (roleManager != null &&
-                    roleManager.isRoleAvailable(role) &&
-                    roleManager.isRoleHeld(role)
+                    roleManager.isRoleAvailable(ROLE_FILE_MANAGER) &&
+                    roleManager.isRoleHeld(ROLE_FILE_MANAGER)
                 ) {
                     return true
                 }
@@ -1650,24 +1789,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestDefaultFileManager() {
-        MaterialAlertDialogBuilder(this)
+        val dialogBinding = DialogDefaultManagerBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.default_file_manager)
-            .setMessage(R.string.default_file_manager_message)
+            .setView(dialogBinding.root)
             .setPositiveButton(R.string.open_settings) { _, _ -> launchDefaultAppsSettings() }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create()
+        dialog.setOnDismissListener {
+            if (dialogBinding.checkNeverAsk.isChecked) {
+                prefs.edit().putBoolean(KEY_DO_NOT_ASK_DEFAULT_MANAGER, true).apply()
+            }
+        }
+        dialog.show()
     }
 
     private fun launchDefaultAppsSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 val roleManager = getSystemService(RoleManager::class.java)
-                val role = "android.app.role.FILE_MANAGER"
                 if (roleManager != null &&
-                    roleManager.isRoleAvailable(role) &&
-                    !roleManager.isRoleHeld(role)
+                    roleManager.isRoleAvailable(ROLE_FILE_MANAGER) &&
+                    !roleManager.isRoleHeld(ROLE_FILE_MANAGER)
                 ) {
-                    startActivity(roleManager.createRequestRoleIntent(role))
+                    startActivity(roleManager.createRequestRoleIntent(ROLE_FILE_MANAGER))
                     return
                 }
             } catch (_: Throwable) {
@@ -1695,12 +1840,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.5.0")
+            .setTitle("Amarelo Search 1.6.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
                     "• Marque “Exibir como galeria” para reunir em uma só tela tudo o que você recebeu ou baixou, agrupado por data e origem (WhatsApp, Telegram, Downloads, Bluetooth…).\n" +
-                    "• A galeria exibe os arquivos em mosaico, com molduras arredondadas, degradês, sombras e brilho suave.\n" +
+                    "• A galeria exibe os arquivos em mosaico, com quadros de largura e altura variadas, molduras arredondadas, degradês e um efeito de pulsar visível.\n" +
+                    "• Na galeria, “Selecionar tudo” marca todos os arquivos exibidos e cada data tem “Selecionar todos”. Os cartões não se deslocam ao serem selecionados.\n" +
+                    "• O app verifica o estado de sincronização com o Google Fotos de fotos e vídeos; os que faltam podem ser enviados de uma vez pelo botão “Sincronizar agora”. O Android não expõe o estado interno de backup do Google Fotos, então o app verifica se o Google Fotos está instalado e guarda o registro dos arquivos já enviados por ele.\n" +
                     "• A galeria tem filtros por tipo (imagens, vídeos, documentos, áudios e outros) e busca por nome ou origem.\n" +
                     "• Toque em um arquivo para abrir o visualizador interno de fotos (com zoom), vídeos, áudios, PDFs e textos.\n" +
                     "• Selecione vários arquivos e use “Compartilhar” para enviar todos de uma vez ao WhatsApp, e-mail etc.\n" +
@@ -1711,7 +1858,7 @@ class MainActivity : AppCompatActivity() {
                     "• Na galeria, “Selecionar gifs e figurinhas” reúne os dois tipos. Toque de novo no botão ativo para limpar o filtro.\n" +
                     "• A galeria também oferece “Excluir arquivos webp” e “Excluir arquivos .opus”, com confirmação, quantidade e tamanho total.\n" +
                     "• Na pasta Imagens, “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
-                    "• Ao abrir o app, se ele ainda não for o gerenciador de arquivos padrão, o app pergunta se você deseja defini-lo e abre as configurações do Android.\n" +
+                    "• Em versões do Android que permitem definir um gerenciador de arquivos padrão, se o app ainda não for o padrão, ele pergunta ao abrir e oferece a opção “Não perguntar novamente”.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
                     "• A árvore otimizada mostra apenas conteúdo do usuário: arquivos de sistema e dados privados de apps (bancos, configurações, caches, backups e chaves) são ocultados.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
@@ -2096,6 +2243,184 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun updateSyncUi() {
+        if (!::binding.isInitialized) return
+        val gallery = optimize && galleryMode
+        binding.gallerySyncBar.isVisible = gallery
+        binding.checkSelectAll.isVisible = gallery
+        if (!gallery) return
+        val snapshot = syncSnapshot
+        val allMedia = index?.files
+            ?.filter { Gallery.isVisibleInGallery(it) && googlePhotosSync.isMedia(it) }
+            .orEmpty()
+        val unsyncedCount = if (snapshot == null) {
+            0
+        } else {
+            allMedia.count { snapshot.stateFor(it) == GooglePhotosSync.State.UNSYNCED }
+        }
+        binding.syncSummary.text = when {
+            snapshot == null -> "Verificando sincronização com o Google Fotos…"
+            allMedia.isEmpty() -> "Nenhuma foto ou vídeo para sincronizar."
+            !snapshot.googlePhotosInstalled -> {
+                val countLabel = if (unsyncedCount == 1) "mídia sem sincronizar" else "mídias sem sincronizar"
+                "$unsyncedCount $countLabel • Google Fotos não instalado"
+            }
+            unsyncedCount == 0 -> "Todas as mídias estão sincronizadas com o Google Fotos."
+            else -> {
+                val countLabel = if (unsyncedCount == 1) "mídia sem sincronizar" else "mídias sem sincronizar"
+                "$unsyncedCount $countLabel com o Google Fotos"
+            }
+        }
+        binding.syncNow.isVisible = snapshot != null && unsyncedCount > 0
+    }
+
+    private fun unsyncedMediaFiles(): List<IndexedFile> {
+        val snapshot = syncSnapshot ?: return emptyList()
+        val activeIndex = index ?: return emptyList()
+        return activeIndex.files.filter { file ->
+            Gallery.isVisibleInGallery(file) &&
+                googlePhotosSync.isMedia(file) &&
+                snapshot.stateFor(file) == GooglePhotosSync.State.UNSYNCED
+        }
+    }
+
+    private fun refreshSyncSnapshotAsync() {
+        if (index == null) return
+        Thread {
+            val snapshot = runCatching { googlePhotosSync.buildSnapshot() }.getOrNull() ?: return@Thread
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                syncSnapshot = snapshot
+                if (optimize && galleryMode) applyFilterAndSubmit() else updateSyncUi()
+            }
+        }.start()
+    }
+
+    private fun syncAllUnsynced() {
+        if (!permissionGranted) return
+        val snapshot = syncSnapshot
+        val files = unsyncedMediaFiles()
+        if (files.isEmpty()) {
+            toast("Nada para sincronizar: tudo já está em dia.")
+            updateSyncUi()
+            return
+        }
+        if (snapshot == null) {
+            toast("Aguarde a indexação dos arquivos.")
+            return
+        }
+        if (!snapshot.googlePhotosInstalled) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Google Fotos não instalado")
+                .setMessage(
+                    "Para sincronizar ${files.size} " +
+                        FileTypes.plural(files.size, "arquivo", "arquivos") +
+                        " com o Google Fotos, instale o aplicativo."
+                )
+                .setPositiveButton("Abrir Play Store") { _, _ -> openGooglePhotosStore() }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return
+        }
+
+        val uris = ArrayList<Uri>(files.size)
+        val mimeTypes = HashSet<String>()
+        var clipData: ClipData? = null
+        files.forEach { file ->
+            val real = File(file.path)
+            if (!real.exists() || !real.isFile) return@forEach
+            try {
+                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", real)
+                uris.add(uri)
+                mimeTypes.add(file.mime.ifBlank { FileTypes.mimeOf(file.name) })
+                val item = ClipData.newRawUri(file.name, uri)
+                val current = clipData
+                if (current == null) {
+                    clipData = item
+                } else {
+                    for (index in 0 until item.itemCount) current.addItem(item.getItemAt(index))
+                }
+            } catch (_: Throwable) {
+                // Skip files that cannot be exposed through the provider.
+            }
+        }
+        if (uris.isEmpty()) {
+            toast("Não foi possível preparar os arquivos para sincronizar.")
+            return
+        }
+        val mime = when {
+            mimeTypes.size == 1 -> mimeTypes.first()
+            mimeTypes.all { it.startsWith("image/") } -> "image/*"
+            mimeTypes.all { it.startsWith("video/") } -> "video/*"
+            else -> "*/*"
+        }
+        val sendIntent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uris.first())
+            }
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = mime
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+        }
+        sendIntent.clipData = clipData
+        sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        sendIntent.setPackage(GooglePhotosSync.GOOGLE_PHOTOS_PACKAGE)
+        try {
+            MediaScannerConnection.scanFile(
+                this,
+                files.map { it.path }.toTypedArray(),
+                null,
+                null
+            )
+            startActivity(sendIntent)
+        } catch (_: Throwable) {
+            val launch = packageManager.getLaunchIntentForPackage(GooglePhotosSync.GOOGLE_PHOTOS_PACKAGE)
+            if (launch != null) {
+                try {
+                    startActivity(launch)
+                } catch (_: Throwable) {
+                    toast("Não foi possível abrir o Google Fotos.")
+                    return
+                }
+                toast("Abra o backup do Google Fotos para sincronizar os arquivos.")
+            } else {
+                toast("Não foi possível abrir o Google Fotos.")
+            }
+            return
+        }
+        val markers = googlePhotosSync.markSynced(files)
+        syncSnapshot = syncSnapshot?.copy(markedSynced = markers)
+            ?: GooglePhotosSync.Snapshot(true, markers)
+        awaitingGooglePhotosReturn = true
+        applyFilterAndSubmit()
+        toast(
+            "${files.size} " +
+                FileTypes.plural(files.size, "arquivo enviado", "arquivos enviados") +
+                " ao Google Fotos para sincronização."
+        )
+    }
+
+    private fun openGooglePhotosStore() {
+        val packageName = GooglePhotosSync.GOOGLE_PHOTOS_PACKAGE
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")))
+        } catch (_: Throwable) {
+            try {
+                startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+                    )
+                )
+            } catch (_: Throwable) {
+                toast("Não foi possível abrir a loja de aplicativos.")
+            }
+        }
+    }
+
     private fun ensureIndex(force: Boolean, then: () -> Unit) {
         if (!force && index != null) {
             then()
@@ -2116,6 +2441,11 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Throwable) {
                 null
             }
+            val snapshot = if (built != null) {
+                runCatching { googlePhotosSync.buildSnapshot() }.getOrNull()
+            } else {
+                null
+            }
             runOnUiThread {
                 if (generation != scanGeneration) return@runOnUiThread
                 scanning = false
@@ -2127,6 +2457,7 @@ class MainActivity : AppCompatActivity() {
                     (callback ?: { render() }).invoke()
                 } else {
                     index = built
+                    syncSnapshot = snapshot
                     nonPhotoPaths = emptySet()
                     nonPhotoPathsIndex = null
                     val callback = afterScan
@@ -2187,6 +2518,8 @@ class MainActivity : AppCompatActivity() {
         const val KEY_OPTIMIZE = "optimize_tree"
         const val KEY_GALLERY = "gallery_mode"
         const val KEY_LAST_REAL = "last_real_path"
+        const val KEY_DO_NOT_ASK_DEFAULT_MANAGER = "do_not_ask_default_manager"
         const val STATE_DEFAULT_MANAGER_PROMPTED = "default_manager_prompted"
+        const val ROLE_FILE_MANAGER = "android.app.role.FILE_MANAGER"
     }
 }

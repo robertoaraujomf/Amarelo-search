@@ -14,9 +14,13 @@
     <string name="select_stickers">Selecionar figurinhas</string>
     <string name="select_gifs">Selecionar gifs</string>
     <string name="select_gifs_stickers">Selecionar gifs e figurinhas</string>
+    <string name="select_all">Selecionar tudo</string>
+    <string name="select_all_day">Selecionar todos</string>
+    <string name="sync_now">Sincronizar agora</string>
+    <string name="do_not_ask_again">Não perguntar novamente</string>
     <string name="delete_opus">Excluir arquivos .opus</string>
     <string name="default_file_manager">Gerenciador de arquivos padrão</string>
-    <string name="default_file_manager_message">Deseja definir o Amarelo Search como gerenciador de arquivos padrão? O Android não oferece essa opção em todas as versões. Se ela não aparecer nas configurações, o sistema mantém o gerenciador atual.</string>
+    <string name="default_file_manager_message">Deseja definir o Amarelo Search como gerenciador de arquivos padrão?</string>
     <string name="open_settings">Abrir configurações</string>
     <string name="share">Compartilhar</string>
     <string name="share_with">Compartilhar com</string>

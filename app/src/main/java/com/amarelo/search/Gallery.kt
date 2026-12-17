@@ -14,7 +14,8 @@ sealed class GalleryRow {
         override val key: String,
         val day: Long,
         val title: String,
-        val subtitle: String
+        val subtitle: String,
+        val entryKeys: List<String> = emptyList()
     ) : GalleryRow()
 
     data class Entry(
@@ -90,7 +91,8 @@ object Gallery {
                     key = "H:$day",
                     day = day,
                     title = FileTypes.dayHeader(day),
-                    subtitle = subtitle
+                    subtitle = subtitle,
+                    entryKeys = dayEntries.map { it.item.key }
                 )
             )
             rows.addAll(dayEntries)
@@ -148,7 +150,7 @@ object Gallery {
         return entries
     }
 
-    private fun isVisibleInGallery(file: IndexedFile): Boolean {
+    fun isVisibleInGallery(file: IndexedFile): Boolean {
         return if (file.category == FileCategory.OTHER) {
             ContentFilter.isUserOtherContent(file.path, file.name)
         } else {

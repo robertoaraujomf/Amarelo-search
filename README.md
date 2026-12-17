@@ -21,9 +21,20 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
   Downloads, Câmera, Bluetooth, pasta de origem…). Tem filtros por tipo e busca
   por nome ou origem, para encontrar rapidamente PDFs ou fotos recebidas sem
   navegar por `Android › media › com.whatsapp › WhatsApp › Media`.
-- **Galeria em mosaico**: os arquivos aparecem em um mosaico moderno, com
-  molduras arredondadas, degradês, sombras, brilho e miniaturas de tamanhos
-  variados.
+- **Galeria em mosaico**: os quadros variam em largura e altura, em um mosaico
+  justificado com molduras arredondadas, degradês e um efeito de pulsar visível.
+  Ao selecionar um arquivo, o cartão não muda de tamanho, margem ou elevação, por
+  isso nada se desloca.
+- **Selecionar tudo / Selecionar todos**: a galeria tem a caixa **Selecionar
+  tudo** para todos os arquivos exibidos e cada grupo de data tem **Selecionar
+  todos**. O estado acompanha a seleção normal (toque longo) e o modo de ação.
+- **Sincronização com o Google Fotos**: cada foto, GIF e vídeo recebe um selo
+  **Sincronizado** ou **Não sincronizado**. O botão único **Sincronizar agora**
+  envia de uma vez todos os arquivos de mídia ainda pendentes para o Google
+  Fotos. O Android não oferece uma API pública para ler o backup interno do
+  Google Fotos; o app verifica a presença do Google Fotos e guarda o registro
+  dos arquivos enviados por ele. Um arquivo só é marcado como sincronizado
+  depois de ser entregue ao Google Fotos, evitando indicar sincronização falsa.
 - **GIFs e figurinhas do WhatsApp**: o app reconhece GIFs salvos como vídeo
   (`.mp4` em *WhatsApp Animated Gifs* ou com prefixo `GIF-`) e figurinhas
   salvas como imagem (`.webp`/`.tgs` com prefixo `STK-` ou em pastas de
@@ -33,9 +44,12 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
 - **Limpeza de mídia**: na pasta Imagens e na galeria, **Excluir arquivos
   webp** remove todos os `.webp` após confirmação. Na galeria, **Excluir
   arquivos .opus** faz o mesmo com os áudios `.opus`.
-- **Gerenciador de arquivos padrão**: ao abrir o app, se ele ainda não for o
-  gerenciador padrão, o app pergunta se deseja sê-lo e abre a tela de
-  configurações do Android (a opção não existe em todas as versões).
+- **Gerenciador de arquivos padrão**: o diálogo só aparece quando o Android (ou
+  o fabricante) realmente oferece o papel de gerenciador de arquivos padrão
+  (`android.app.role.FILE_MANAGER`). Em versões como o Android 14 padrão, em que
+  essa opção não existe, o app não pede nada. Quando o papel existe e o app
+  ainda não é o padrão, ele pergunta ao abrir, com a caixa **Não perguntar
+  novamente** para nunca mais exibir o aviso.
 - **Visualizador interno**: fotos com zoom, vídeos, áudios, PDFs e textos são
   abertos dentro do app, com navegação para o arquivo anterior/próximo.
   Formatos do Office e outros tipos sem renderização nativa oferecem
@@ -79,15 +93,18 @@ Requisitos: JDK 17 e Android SDK 34.
 ```
 
 Os APKs ficam em `app/build/outputs/apk/`. A versão pronta para instalar é
-copiada para `dist/AmareloSearch-1.5.0.apk` e anexada à tag `v1.5.0`.
+copiada para `dist/AmareloSearch-1.6.0.apk` e anexada à tag `v1.6.0`.
 
 ## Estrutura
 
 - `FileRepository` — varredura do armazenamento e operações reais
   (renomear/mover/excluir).
 - `VirtualTree` — monta a árvore otimizada a partir do índice e dos metadados.
-- `Gallery` / `GalleryAdapter` — galeria unificada por data de recebimento e
-  origem, com filtros por tipo.
+- `Gallery` / `GalleryAdapter` / `MosaicLayoutManager` — galeria unificada por
+  data de recebimento e origem, com filtros, mosaico de largura/altura variadas
+  e animação de pulsar.
+- `GooglePhotosSync` — verificação de presença do Google Fotos e registro
+  local dos arquivos já enviados para sincronização.
 - `ViewerActivity` — visualizador de fotos, vídeos, áudios, PDFs e textos.
 - `ContentFilter` — decide o que é conteúdo do usuário e o que é estado de
   sistema/apps.

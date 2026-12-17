@@ -2,27 +2,46 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingStart="@dimen/screen_padding"
-    android:paddingTop="14dp"
+    android:paddingTop="12dp"
     android:paddingEnd="@dimen/screen_padding"
-    android:paddingBottom="6dp">
+    android:paddingBottom="4dp">
 
-    <TextView
-        android:id="@+id/headerTitle"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:textColor="@color/ink"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/headerSubtitle"
-        android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/headerTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/headerSubtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/ink_soft"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/headerSelectAll"
+        style="@style/Widget.Amarelo.CheckBox"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="@color/ink_soft"
-        android:textSize="10.5sp" />
+        android:layout_marginStart="6dp"
+        android:minWidth="0dp"
+        android:minHeight="38dp"
+        android:text="@string/select_all_day"
+        android:textSize="11sp" />
 </LinearLayout>
