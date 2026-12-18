@@ -1,6 +1,8 @@
 package com.amarelo.search
 
 import android.Manifest
+import android.accounts.AccountManager
+import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -102,6 +104,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var googlePhotosSync: GooglePhotosSync
     private var syncSnapshot: GooglePhotosSync.Snapshot? = null
     private var awaitingGooglePhotosReturn = false
+    private var pendingSyncAfterConnect = false
+
+    private val googleAccountLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        val accountName = if (result.resultCode == Activity.RESULT_OK) {
+            data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        } else {
+            null
+        }
+        if (accountName.isNullOrBlank()) {
+            pendingSyncAfterConnect = false
+            refreshSyncSnapshotAsync()
+            return@registerForActivityResult
+        }
+        googlePhotosSync.setConnectedAccount(accountName)
+        syncSnapshot = runCatching { googlePhotosSync.buildSnapshot() }.getOrNull()
+        if (optimize && galleryMode) applyFilterAndSubmit() else updateSyncUi()
+        val shouldSync = pendingSyncAfterConnect
+        pendingSyncAfterConnect = false
+        if (shouldSync) syncAllUnsynced()
+    }
 
     private val storagePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -202,6 +227,10 @@ class MainActivity : AppCompatActivity() {
         binding.deleteWebp.setOnClickListener { confirmDeleteWebp() }
         binding.deleteOpus.setOnClickListener { confirmDeleteOpus() }
         binding.syncNow.setOnClickListener { syncAllUnsynced() }
+        binding.connectGoogle.setOnClickListener {
+            pendingSyncAfterConnect = false
+            launchGoogleAccountPicker()
+        }
         binding.checkSelectAll.setOnCheckedChangeListener { _, checked ->
             if (!suppressSelectAll) setAllVisibleSelection(checked)
         }
@@ -1284,6 +1313,12 @@ class MainActivity : AppCompatActivity() {
         val virtualFolders = editable.filter {
             it.kind == ItemKind.VIRTUAL_FOLDER && !it.isSystemFolder
         }
+        val mediaInSelection = realItems.any { item ->
+            item.category == FileCategory.IMAGES ||
+                item.category == FileCategory.VIDEOS ||
+                FileTypes.isImage(item.name) ||
+                FileTypes.isVideo(item.name)
+        }
         val message = buildString {
             if (realItems.isNotEmpty()) {
                 append(realItems.size).append(' ')
@@ -1295,6 +1330,9 @@ class MainActivity : AppCompatActivity() {
                 append(virtualFolders.size).append(' ')
                 append(FileTypes.plural(virtualFolders.size, "pasta virtual", "pastas virtuais"))
                 append(" será removida. Nenhum arquivo real será apagado; os arquivos movidos voltam ao local padrão.")
+            }
+            if (mediaInSelection) {
+                append("\n\nA exclusão é feita apenas neste aparelho: fotos e vídeos já sincronizados continuam no Google Fotos.")
             }
         }
         val dialog = MaterialAlertDialogBuilder(this)
@@ -1332,6 +1370,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val path = item.realPath ?: return@forEach
                 val file = File(path)
+                // Exclusão somente da cópia local; nenhuma chamada é feita ao Google
+                // Fotos, então o arquivo sincronizado permanece na conta Google.
                 if (repo.deleteRecursively(file)) {
                     realDeleted++
                     store.removeMovesUnder(path)
@@ -1840,14 +1880,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.6.0")
+            .setTitle("Amarelo Search 1.7.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
                     "• Marque “Exibir como galeria” para reunir em uma só tela tudo o que você recebeu ou baixou, agrupado por data e origem (WhatsApp, Telegram, Downloads, Bluetooth…).\n" +
-                    "• A galeria exibe os arquivos em mosaico, com quadros de largura e altura variadas, molduras arredondadas, degradês e um efeito de pulsar visível.\n" +
+                    "• A galeria exibe os arquivos em mosaico justificado, com miniaturas quadradas e retangulares (verticais e horizontais) de tamanhos variados, algumas em destaque, sem espaços vazios entre os cartões e preservando a pré-visualização de cada arquivo.\n" +
                     "• Na galeria, “Selecionar tudo” marca todos os arquivos exibidos e cada data tem “Selecionar todos”. Os cartões não se deslocam ao serem selecionados.\n" +
-                    "• O app verifica o estado de sincronização com o Google Fotos de fotos e vídeos; os que faltam podem ser enviados de uma vez pelo botão “Sincronizar agora”. O Android não expõe o estado interno de backup do Google Fotos, então o app verifica se o Google Fotos está instalado e guarda o registro dos arquivos já enviados por ele.\n" +
+                    "• O Amarelo Search pode conectar-se a uma conta Google do aparelho para acompanhar a sincronização das fotos e vídeos da galeria: cada mídia mostra “Sincronizado” ou “Não sincronizado”, e o botão “Sincronizar agora” envia todas as pendentes ao Google Fotos. O Android não expõe o estado interno de backup do Google Fotos, então o app guarda localmente, por conta Google, o registro dos arquivos já entregues ao Google Fotos.\n" +
+                    "• Exclusões feitas no Amarelo Search apagam somente a cópia do aparelho; nada é apagado da sua conta do Google Fotos.\n" +
                     "• A galeria tem filtros por tipo (imagens, vídeos, documentos, áudios e outros) e busca por nome ou origem.\n" +
                     "• Toque em um arquivo para abrir o visualizador interno de fotos (com zoom), vídeos, áudios, PDFs e textos.\n" +
                     "• Selecione vários arquivos e use “Compartilhar” para enviar todos de uma vez ao WhatsApp, e-mail etc.\n" +
@@ -1858,13 +1899,14 @@ class MainActivity : AppCompatActivity() {
                     "• Na galeria, “Selecionar gifs e figurinhas” reúne os dois tipos. Toque de novo no botão ativo para limpar o filtro.\n" +
                     "• A galeria também oferece “Excluir arquivos webp” e “Excluir arquivos .opus”, com confirmação, quantidade e tamanho total.\n" +
                     "• Na pasta Imagens, “Excluir arquivos webp” apaga definitivamente todos os arquivos .webp, após confirmação.\n" +
-                    "• Em versões do Android que permitem definir um gerenciador de arquivos padrão, se o app ainda não for o padrão, ele pergunta ao abrir e oferece a opção “Não perguntar novamente”.\n" +
+                    "• O Amarelo Search também aparece no seletor de arquivos do Android (Abrir, Anexar, Escolher foto) como provedor de documentos, permitindo navegar pelas pastas do aparelho dentro de outros apps.\n" +
+                    "• Em versões do Android que permitem definir um gerenciador de arquivos padrão, se o app ainda não for o padrão, ele pergunta ao abrir e oferece a opção “Não perguntar novamente”. O Android não permite que um app se imponha como único seletor: o usuário escolhe o Amarelo Search na lista ou define o padrão nas configurações.\n" +
                     "• Os áudios de apps de conversa ficam em Áudios › Conversas.\n" +
                     "• A árvore otimizada mostra apenas conteúdo do usuário: arquivos de sistema e dados privados de apps (bancos, configurações, caches, backups e chaves) são ocultados.\n" +
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
                     "• Mover dentro da árvore otimizada não altera o local original.\n" +
                     "• Renomear e excluir afetam o arquivo real nas duas árvores.\n\n" +
-                    "O app não envia seus arquivos para a internet."
+                    "O Amarelo Search não acessa a internet; ao sincronizar, os arquivos são entregues ao app Google Fotos instalado no aparelho."
             )
             .setPositiveButton(R.string.close, null)
             .show()
@@ -2174,7 +2216,13 @@ class MainActivity : AppCompatActivity() {
             .setMessage(
                 "Todos os arquivos .$extension (${FileTypes.formatSize(totalSize)}) serão " +
                     "excluídos definitivamente do armazenamento original e das duas árvores. " +
-                    "Esta ação não pode ser desfeita."
+                    "Esta ação não pode ser desfeita." +
+                    if (extension == "webp") {
+                        "\n\nA exclusão é feita apenas neste aparelho: as imagens já " +
+                            "sincronizadas continuam no Google Fotos."
+                    } else {
+                        ""
+                    }
             )
             .setPositiveButton(R.string.delete) { _, _ ->
                 performDeleteExtension(candidates, extension)
@@ -2199,6 +2247,7 @@ class MainActivity : AppCompatActivity() {
             val removedPaths = ArrayList<String>(total)
             candidates.forEachIndexed { position, file ->
                 val target = File(file.path)
+                // Exclusão somente da cópia local; o Google Fotos não é acionado.
                 val success = !target.exists() || repo.deleteRecursively(target)
                 if (success) {
                     removedPaths.add(file.path)
@@ -2258,6 +2307,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             allMedia.count { snapshot.stateFor(it) == GooglePhotosSync.State.UNSYNCED }
         }
+        val account = snapshot?.connectedAccount
         binding.syncSummary.text = when {
             snapshot == null -> "Verificando sincronização com o Google Fotos…"
             allMedia.isEmpty() -> "Nenhuma foto ou vídeo para sincronizar."
@@ -2265,13 +2315,22 @@ class MainActivity : AppCompatActivity() {
                 val countLabel = if (unsyncedCount == 1) "mídia sem sincronizar" else "mídias sem sincronizar"
                 "$unsyncedCount $countLabel • Google Fotos não instalado"
             }
-            unsyncedCount == 0 -> "Todas as mídias estão sincronizadas com o Google Fotos."
+            account == null -> {
+                val countLabel = if (unsyncedCount == 1) "mídia pendente" else "mídias pendentes"
+                "$unsyncedCount $countLabel • Conecte sua conta Google para sincronizar"
+            }
+            unsyncedCount == 0 -> "Todas as mídias estão sincronizadas com o Google Fotos • $account"
             else -> {
                 val countLabel = if (unsyncedCount == 1) "mídia sem sincronizar" else "mídias sem sincronizar"
-                "$unsyncedCount $countLabel com o Google Fotos"
+                "$unsyncedCount $countLabel com o Google Fotos • $account"
             }
         }
         binding.syncNow.isVisible = snapshot != null && unsyncedCount > 0
+        binding.connectGoogle.isVisible =
+            snapshot != null && allMedia.isNotEmpty() && snapshot.googlePhotosInstalled
+        binding.connectGoogle.setText(
+            if (account == null) R.string.connect_google_account else R.string.switch_google_account
+        )
     }
 
     private fun unsyncedMediaFiles(): List<IndexedFile> {
@@ -2296,17 +2355,54 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    @Suppress("DEPRECATION")
+    private fun launchGoogleAccountPicker() {
+        val intent = try {
+            AccountManager.newChooseAccountIntent(
+                null,
+                null,
+                arrayOf(GooglePhotosSync.GOOGLE_ACCOUNT_TYPE),
+                false,
+                getString(R.string.google_account_prompt),
+                null,
+                null,
+                null
+            )
+        } catch (_: Throwable) {
+            null
+        }
+        if (intent != null) {
+            try {
+                googleAccountLauncher.launch(intent)
+                return
+            } catch (_: Throwable) {
+                // Falls back to the system "add account" screen below.
+            }
+        }
+        pendingSyncAfterConnect = false
+        try {
+            startActivity(
+                Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(
+                    Settings.EXTRA_ACCOUNT_TYPES,
+                    arrayOf(GooglePhotosSync.GOOGLE_ACCOUNT_TYPE)
+                )
+            )
+        } catch (_: Throwable) {
+            toast("Não foi possível abrir a escolha de conta Google.")
+        }
+    }
+
     private fun syncAllUnsynced() {
         if (!permissionGranted) return
         val snapshot = syncSnapshot
+        if (snapshot == null) {
+            toast("Aguarde a indexação dos arquivos.")
+            return
+        }
         val files = unsyncedMediaFiles()
         if (files.isEmpty()) {
             toast("Nada para sincronizar: tudo já está em dia.")
             updateSyncUi()
-            return
-        }
-        if (snapshot == null) {
-            toast("Aguarde a indexação dos arquivos.")
             return
         }
         if (!snapshot.googlePhotosInstalled) {
@@ -2320,6 +2416,13 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Abrir Play Store") { _, _ -> openGooglePhotosStore() }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
+            return
+        }
+        if (snapshot.connectedAccount == null) {
+            // Conecta primeiro à conta Google e, ao voltar do seletor, sincroniza todas as
+            // mídias pendentes de uma vez.
+            pendingSyncAfterConnect = true
+            launchGoogleAccountPicker()
             return
         }
 
@@ -2393,7 +2496,7 @@ class MainActivity : AppCompatActivity() {
         }
         val markers = googlePhotosSync.markSynced(files)
         syncSnapshot = syncSnapshot?.copy(markedSynced = markers)
-            ?: GooglePhotosSync.Snapshot(true, markers)
+            ?: runCatching { googlePhotosSync.buildSnapshot() }.getOrNull()
         awaitingGooglePhotosReturn = true
         applyFilterAndSubmit()
         toast(

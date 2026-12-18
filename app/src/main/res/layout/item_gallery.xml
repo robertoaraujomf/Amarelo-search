@@ -45,32 +45,6 @@
                 android:contentDescription="@null"
                 android:src="@drawable/ic_file" />
 
-            <View
-                android:id="@+id/glow"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:alpha="0.4"
-                android:background="@drawable/bg_mosaic_glow"
-                android:clickable="false"
-                android:focusable="false" />
-
-            <View
-                android:id="@+id/pulseRing"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:alpha="0.25"
-                android:background="@drawable/bg_mosaic_pulse_ring"
-                android:clickable="false"
-                android:focusable="false" />
-
-            <View
-                android:id="@+id/shine"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/bg_mosaic_shine"
-                android:clickable="false"
-                android:focusable="false" />
-
             <TextView
                 android:id="@+id/syncBadge"
                 android:layout_width="wrap_content"

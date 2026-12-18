@@ -1,6 +1,5 @@
 package com.amarelo.search
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -8,7 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.DiffUtil
@@ -18,10 +16,10 @@ import com.amarelo.search.databinding.ItemGalleryBinding
 import com.amarelo.search.databinding.ItemGalleryHeaderBinding
 
 /**
- * True mosaic grid used by the unified gallery. Date headers span the whole row, while
- * file cards receive variable widths and heights from [MosaicLayoutManager]. Selection
- * never changes a card's dimensions, margins or elevation: only its outline/check overlay
- * changes, so cards stay exactly where they are.
+ * Mosaico usado pela galeria unificada. Os cabeçalhos de data ocupam a linha inteira,
+ * enquanto os cartões recebem larguras e alturas variadas de [MosaicLayoutManager], com
+ * miniaturas quadradas, verticais e horizontais. A seleção nunca altera dimensões, margens
+ * ou elevação: apenas o contorno e a marca de seleção mudam, então nada se desloca.
  */
 class GalleryAdapter(
     private val onClick: (UiItem) -> Unit,
@@ -129,21 +127,6 @@ class GalleryAdapter(
         }
     }
 
-    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
-        super.onViewAttachedToWindow(holder)
-        if (holder is EntryHolder) holder.startPulse()
-    }
-
-    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
-        if (holder is EntryHolder) holder.stopPulse()
-        super.onViewDetachedFromWindow(holder)
-    }
-
-    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
-        if (holder is EntryHolder) holder.stopPulse()
-        super.onViewRecycled(holder)
-    }
-
     private inner class HeaderHolder(
         private val binding: ItemGalleryHeaderBinding
     ) : RecyclerView.ViewHolder(binding.root) {
@@ -174,7 +157,6 @@ class GalleryAdapter(
 
         private var boundItem: UiItem? = null
         private var accentColor: Int = Color.GRAY
-        private var pulseAnimator: ValueAnimator? = null
 
         init {
             binding.card.setOnClickListener {
@@ -189,39 +171,6 @@ class GalleryAdapter(
                     false
                 }
             }
-        }
-
-        fun startPulse() {
-            if (pulseAnimator != null) return
-            val seed = bindingAdapterPosition.coerceAtLeast(0) % 5
-            val duration = 850L + seed * 95L
-            pulseAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                this.duration = duration
-                repeatMode = ValueAnimator.REVERSE
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = AccelerateDecelerateInterpolator()
-                addUpdateListener { animator ->
-                    val fraction = animator.animatedValue as Float
-                    binding.glow.alpha = 0.30f + 0.70f * fraction
-                    binding.glow.scaleX = 0.84f + 0.30f * fraction
-                    binding.glow.scaleY = 0.84f + 0.30f * fraction
-                    binding.pulseRing.alpha = 0.12f + 0.88f * fraction
-                    binding.pulseRing.scaleX = 0.94f + 0.08f * fraction
-                    binding.pulseRing.scaleY = 0.94f + 0.08f * fraction
-                }
-                start()
-            }
-        }
-
-        fun stopPulse() {
-            pulseAnimator?.cancel()
-            pulseAnimator = null
-            binding.glow.alpha = 0.40f
-            binding.glow.scaleX = 1f
-            binding.glow.scaleY = 1f
-            binding.pulseRing.alpha = 0.25f
-            binding.pulseRing.scaleX = 1f
-            binding.pulseRing.scaleY = 1f
         }
 
         fun bind(row: GalleryRow.Entry) {
@@ -240,8 +189,11 @@ class GalleryAdapter(
                 append(FileTypes.formatSize(item.size))
             }
 
+            // INVISIBLE (em vez de GONE) mantém a miniatura medida no mosaico; assim o
+            // bitmap aparece assim que termina de carregar, sem depender de uma nova
+            // medição do cartão pelo layout manager customizado.
             binding.thumb.setImageDrawable(null)
-            binding.thumb.visibility = View.GONE
+            binding.thumb.visibility = View.INVISIBLE
             binding.thumb.tag = null
             binding.icon.visibility = View.VISIBLE
             binding.icon.setColorFilter(accentColor)
@@ -381,15 +333,16 @@ class GalleryAdapter(
         const val PAYLOAD_SYNC = "sync"
 
         fun aspectRatioFor(row: GalleryRow.Entry): Float {
-            val seed = (row.key.hashCode() and 0x7fffffff) % 7
+            val seed = (row.key.hashCode() and 0x7fffffff) % 8
             return when (seed) {
-                0 -> 0.68f
-                1 -> 0.82f
-                2 -> 1.0f
-                3 -> 1.12f
-                4 -> 1.28f
-                5 -> 1.46f
-                else -> 0.92f
+                0 -> 0.72f // vertical
+                1 -> 0.86f // vertical
+                2 -> 1.0f // square
+                3 -> 1.12f // horizontal
+                4 -> 1.28f // horizontal
+                5 -> 1.42f // horizontal
+                6 -> 0.95f // quase quadrado
+                else -> 1.20f // horizontal
             }
         }
 

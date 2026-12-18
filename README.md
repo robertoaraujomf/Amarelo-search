@@ -21,20 +21,30 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
   Downloads, Câmera, Bluetooth, pasta de origem…). Tem filtros por tipo e busca
   por nome ou origem, para encontrar rapidamente PDFs ou fotos recebidas sem
   navegar por `Android › media › com.whatsapp › WhatsApp › Media`.
-- **Galeria em mosaico**: os quadros variam em largura e altura, em um mosaico
-  justificado com molduras arredondadas, degradês e um efeito de pulsar visível.
-  Ao selecionar um arquivo, o cartão não muda de tamanho, margem ou elevação, por
-  isso nada se desloca.
+- **Galeria em mosaico**: miniaturas quadradas e retangulares (verticais e
+  horizontais) de tamanhos variados, com alguns cartões em destaque. O mosaico
+  é justificado e preenche as colunas sem deixar espaços vazios entre os
+  cartões. A pré-visualização de cada arquivo fica visível, sem camadas de
+  brilho ou pulsação sobre a imagem. Ao selecionar um arquivo, o cartão não muda
+  de tamanho, margem ou elevação, por isso nada se desloca.
 - **Selecionar tudo / Selecionar todos**: a galeria tem a caixa **Selecionar
   tudo** para todos os arquivos exibidos e cada grupo de data tem **Selecionar
   todos**. O estado acompanha a seleção normal (toque longo) e o modo de ação.
-- **Sincronização com o Google Fotos**: cada foto, GIF e vídeo recebe um selo
-  **Sincronizado** ou **Não sincronizado**. O botão único **Sincronizar agora**
-  envia de uma vez todos os arquivos de mídia ainda pendentes para o Google
-  Fotos. O Android não oferece uma API pública para ler o backup interno do
-  Google Fotos; o app verifica a presença do Google Fotos e guarda o registro
-  dos arquivos enviados por ele. Um arquivo só é marcado como sincronizado
-  depois de ser entregue ao Google Fotos, evitando indicar sincronização falsa.
+- **Sincronização com o Google Fotos**: o app pode se conectar a uma conta
+  Google do aparelho (escolhida no seletor do sistema) e cada foto, GIF e vídeo
+  da galeria recebe um selo **Sincronizado** ou **Não sincronizado**. O botão
+  **Sincronizar agora** envia de uma vez todas as mídias pendentes para o Google
+  Fotos; se ainda não houver conta conectada, o app pede a conta e depois
+  sincroniza. O Android não oferece uma API pública para ler o backup interno
+  do Google Fotos nem listar a biblioteca da conta, então o app verifica se o
+  Google Fotos está instalado e mantém, por conta Google, um registro local
+  dos arquivos já entregues ao Google Fotos. Um arquivo só é marcado como
+  sincronizado depois de ser entregue ao Google Fotos, evitando indicar
+  sincronização falsa. O app não tem permissão de internet.
+- **Exclusão local**: excluir no Amarelo Search apaga apenas o arquivo do
+  armazenamento do aparelho; fotos e vídeos já sincronizados continuam no
+  Google Fotos, porque o app nunca apaga nada na conta Google. Os diálogos de
+  exclusão avisam isso.
 - **GIFs e figurinhas do WhatsApp**: o app reconhece GIFs salvos como vídeo
   (`.mp4` em *WhatsApp Animated Gifs* ou com prefixo `GIF-`) e figurinhas
   salvas como imagem (`.webp`/`.tgs` com prefixo `STK-` ou em pastas de
@@ -44,6 +54,12 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
 - **Limpeza de mídia**: na pasta Imagens e na galeria, **Excluir arquivos
   webp** remove todos os `.webp` após confirmação. Na galeria, **Excluir
   arquivos .opus** faz o mesmo com os áudios `.opus`.
+- **Provedor de documentos do Android**: o app aparece no seletor de arquivos
+  do sistema (Abrir, Anexar arquivo, Escolher foto etc.) como uma fonte
+  navegável, graças a um `DocumentsProvider` com acesso às pastas do
+  armazenamento. O Android não permite que um app se imponha como único
+  seletor; o usuário escolhe o Amarelo Search na lista de provedores ou define o
+  padrão nas configurações do aparelho.
 - **Gerenciador de arquivos padrão**: o diálogo só aparece quando o Android (ou
   o fabricante) realmente oferece o papel de gerenciador de arquivos padrão
   (`android.app.role.FILE_MANAGER`). Em versões como o Android 14 padrão, em que
@@ -93,7 +109,7 @@ Requisitos: JDK 17 e Android SDK 34.
 ```
 
 Os APKs ficam em `app/build/outputs/apk/`. A versão pronta para instalar é
-copiada para `dist/AmareloSearch-1.6.0.apk` e anexada à tag `v1.6.0`.
+copiada para `dist/AmareloSearch-1.7.0.apk` e anexada à tag `v1.7.0`.
 
 ## Estrutura
 
@@ -101,10 +117,13 @@ copiada para `dist/AmareloSearch-1.6.0.apk` e anexada à tag `v1.6.0`.
   (renomear/mover/excluir).
 - `VirtualTree` — monta a árvore otimizada a partir do índice e dos metadados.
 - `Gallery` / `GalleryAdapter` / `MosaicLayoutManager` — galeria unificada por
-  data de recebimento e origem, com filtros, mosaico de largura/altura variadas
-  e animação de pulsar.
-- `GooglePhotosSync` — verificação de presença do Google Fotos e registro
-  local dos arquivos já enviados para sincronização.
+  data de recebimento e origem, com filtros e mosaico justificado de miniaturas
+  quadradas, verticais e horizontais.
+- `AmareloDocumentsProvider` — provedor SAF que torna o app uma fonte navegável
+  no seletor de arquivos do Android.
+- `GooglePhotosSync` — conexão com a conta Google do aparelho, verificação de
+  presença do Google Fotos e registro local, por conta, dos arquivos
+  sincronizados.
 - `ViewerActivity` — visualizador de fotos, vídeos, áudios, PDFs e textos.
 - `ContentFilter` — decide o que é conteúdo do usuário e o que é estado de
   sistema/apps.
