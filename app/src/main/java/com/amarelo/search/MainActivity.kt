@@ -125,7 +125,7 @@ class MainActivity : AppCompatActivity() {
         if (optimize && galleryMode) applyFilterAndSubmit() else updateSyncUi()
         val shouldSync = pendingSyncAfterConnect
         pendingSyncAfterConnect = false
-        if (shouldSync) syncAllUnsynced()
+        if (shouldSync) syncPendingMedia()
     }
 
     private val storagePermissionLauncher = registerForActivityResult(
@@ -226,7 +226,7 @@ class MainActivity : AppCompatActivity() {
         binding.selectGifsStickers.setOnClickListener { toggleGalleryMediaFilter() }
         binding.deleteWebp.setOnClickListener { confirmDeleteWebp() }
         binding.deleteOpus.setOnClickListener { confirmDeleteOpus() }
-        binding.syncNow.setOnClickListener { syncAllUnsynced() }
+        binding.syncNow.setOnClickListener { syncPendingMedia() }
         binding.connectGoogle.setOnClickListener {
             pendingSyncAfterConnect = false
             launchGoogleAccountPicker()
@@ -362,6 +362,7 @@ class MainActivity : AppCompatActivity() {
             if (!optimize) {
                 galleryMode = false
                 galleryFilter = null
+                binding.galleryTypeGroup.check(R.id.chipAll)
                 resetOriginFilter()
                 prefs.edit().putBoolean(KEY_GALLERY, false).apply()
                 suppressCheckbox = true
@@ -414,9 +415,6 @@ class MainActivity : AppCompatActivity() {
             galleryFilter = when (checkedIds.firstOrNull()) {
                 R.id.chipImages -> FileCategory.IMAGES
                 R.id.chipVideos -> FileCategory.VIDEOS
-                R.id.chipDocuments -> FileCategory.DOCUMENTS
-                R.id.chipAudio -> FileCategory.AUDIO
-                R.id.chipOther -> FileCategory.OTHER
                 else -> null
             }
             if (galleryMode) {
@@ -792,11 +790,11 @@ class MainActivity : AppCompatActivity() {
                 mediaFilter != MediaFilter.NONE
             if (filtered) {
                 binding.emptyTitle.setText(R.string.no_results)
-                binding.emptyHint.text = "Nenhum arquivo recebido ou baixado corresponde ao filtro."
+                binding.emptyHint.text = "Nenhuma mídia corresponde ao filtro."
             } else {
                 binding.emptyTitle.setText(R.string.empty_title)
                 binding.emptyHint.text =
-                    "Nenhum arquivo do usuário foi encontrado para exibir na galeria."
+                    "Nenhuma foto, vídeo, GIF ou figurinha foi encontrado para exibir na galeria."
             }
         }
 
@@ -807,7 +805,7 @@ class MainActivity : AppCompatActivity() {
             .size
         binding.footer.text = buildString {
             append(items.size).append(' ')
-            append(FileTypes.plural(items.size, "arquivo", "arquivos"))
+            append(FileTypes.plural(items.size, "mídia", "mídias"))
             append(" • ").append(FileTypes.formatSize(totalSize))
             if (origins > 0) {
                 append(" • ").append(origins).append(' ')
@@ -1880,16 +1878,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Amarelo Search 1.7.0")
+            .setTitle("Amarelo Search 1.8.0")
             .setMessage(
                 "Gerenciador de arquivos com uma árvore otimizada.\n\n" +
                     "• Marque “Otimizar árvore de arquivos” para ver apenas Imagens, Vídeos, Documentos, Áudios e Outros conteúdos.\n" +
-                    "• Marque “Exibir como galeria” para reunir em uma só tela tudo o que você recebeu ou baixou, agrupado por data e origem (WhatsApp, Telegram, Downloads, Bluetooth…).\n" +
-                    "• A galeria exibe os arquivos em mosaico justificado, com miniaturas quadradas e retangulares (verticais e horizontais) de tamanhos variados, algumas em destaque, sem espaços vazios entre os cartões e preservando a pré-visualização de cada arquivo.\n" +
-                    "• Na galeria, “Selecionar tudo” marca todos os arquivos exibidos e cada data tem “Selecionar todos”. Os cartões não se deslocam ao serem selecionados.\n" +
-                    "• O Amarelo Search pode conectar-se a uma conta Google do aparelho para acompanhar a sincronização das fotos e vídeos da galeria: cada mídia mostra “Sincronizado” ou “Não sincronizado”, e o botão “Sincronizar agora” envia todas as pendentes ao Google Fotos. O Android não expõe o estado interno de backup do Google Fotos, então o app guarda localmente, por conta Google, o registro dos arquivos já entregues ao Google Fotos.\n" +
+                    "• Marque “Exibir como galeria” para ver somente fotos, vídeos, GIFs e figurinhas recebidos ou baixados, agrupados por data e origem (WhatsApp, Telegram, Downloads, Bluetooth…). Documentos, áudios e outros conteúdos ficam apenas na árvore otimizada.\n" +
+                    "• A galeria exibe as mídias em mosaico justificado, com miniaturas quadradas e retangulares (verticais e horizontais) de tamanhos variados, algumas em destaque, sem margens, cantos arredondados, contorno nem sombra entre os cartões, preservando a pré-visualização real de cada arquivo.\n" +
+                    "• Na galeria, “Selecionar tudo” marca todas as mídias exibidas e cada data tem “Selecionar todos”. Os cartões não se deslocam ao serem selecionados.\n" +
+                    "• Sincronização com o Google Fotos: conecte uma conta Google do aparelho. Para cada mídia, o app pesquisa se aquele arquivo exato já foi entregue ao Google Fotos nessa conta (por impressão digital de caminho, tamanho e modificação). Só então mostra “Sincronizado”; sem essa confirmação, mostra “Não verificado”, nunca “Não sincronizado”. “Sincronizar agora” envia todas as mídias não verificadas ao Google Fotos. O Android não expõe o estado interno de backup/upload do Google Fotos, então o app não consulta a nuvem e avisa isso na própria galeria.\n" +
                     "• Exclusões feitas no Amarelo Search apagam somente a cópia do aparelho; nada é apagado da sua conta do Google Fotos.\n" +
-                    "• A galeria tem filtros por tipo (imagens, vídeos, documentos, áudios e outros) e busca por nome ou origem.\n" +
+                    "• A galeria tem filtros por tipo (imagens e vídeos) e busca por nome ou origem.\n" +
                     "• Toque em um arquivo para abrir o visualizador interno de fotos (com zoom), vídeos, áudios, PDFs e textos.\n" +
                     "• Selecione vários arquivos e use “Compartilhar” para enviar todos de uma vez ao WhatsApp, e-mail etc.\n" +
                     "• “Outros conteúdos” mostra apenas arquivos do usuário; dados de sistema e de apps ficam ocultos.\n" +
@@ -1906,7 +1904,7 @@ class MainActivity : AppCompatActivity() {
                     "• A árvore otimizada guarda somente referências: nenhum arquivo é copiado ou duplicado.\n" +
                     "• Mover dentro da árvore otimizada não altera o local original.\n" +
                     "• Renomear e excluir afetam o arquivo real nas duas árvores.\n\n" +
-                    "O Amarelo Search não acessa a internet; ao sincronizar, os arquivos são entregues ao app Google Fotos instalado no aparelho."
+                    "O Amarelo Search não acessa a internet; ao sincronizar, os arquivos são entregues ao app Google Fotos instalado no aparelho, que decide o envio à nuvem."
             )
             .setPositiveButton(R.string.close, null)
             .show()
@@ -2302,30 +2300,45 @@ class MainActivity : AppCompatActivity() {
         val allMedia = index?.files
             ?.filter { Gallery.isVisibleInGallery(it) && googlePhotosSync.isMedia(it) }
             .orEmpty()
-        val unsyncedCount = if (snapshot == null) {
+        val confirmedCount = if (snapshot == null) {
             0
         } else {
-            allMedia.count { snapshot.stateFor(it) == GooglePhotosSync.State.UNSYNCED }
+            allMedia.count { snapshot.stateFor(it) == GooglePhotosSync.State.SYNCED }
+        }
+        val unverifiedCount = allMedia.size - confirmedCount
+        val unverifiedLabel = if (unverifiedCount == 1) {
+            "mídia não verificada"
+        } else {
+            "mídias não verificadas"
+        }
+        val allConfirmedLabel = if (allMedia.size == 1) {
+            "1 mídia confirmada"
+        } else {
+            "Todas as ${allMedia.size} mídias confirmadas"
         }
         val account = snapshot?.connectedAccount
         binding.syncSummary.text = when {
-            snapshot == null -> "Verificando sincronização com o Google Fotos…"
-            allMedia.isEmpty() -> "Nenhuma foto ou vídeo para sincronizar."
-            !snapshot.googlePhotosInstalled -> {
-                val countLabel = if (unsyncedCount == 1) "mídia sem sincronizar" else "mídias sem sincronizar"
-                "$unsyncedCount $countLabel • Google Fotos não instalado"
-            }
+            snapshot == null -> "Verificando as mídias da galeria com o Google Fotos…"
+            allMedia.isEmpty() -> "Nenhuma foto ou vídeo na galeria para sincronizar."
             account == null -> {
-                val countLabel = if (unsyncedCount == 1) "mídia pendente" else "mídias pendentes"
-                "$unsyncedCount $countLabel • Conecte sua conta Google para sincronizar"
+                "$unverifiedCount $unverifiedLabel • Conecte sua conta Google para verificar e sincronizar"
             }
-            unsyncedCount == 0 -> "Todas as mídias estão sincronizadas com o Google Fotos • $account"
-            else -> {
-                val countLabel = if (unsyncedCount == 1) "mídia sem sincronizar" else "mídias sem sincronizar"
-                "$unsyncedCount $countLabel com o Google Fotos • $account"
+            !snapshot.googlePhotosInstalled -> when {
+                unverifiedCount == 0 -> "$allConfirmedLabel na conta $account"
+                confirmedCount == 0 ->
+                    "$unverifiedCount $unverifiedLabel • Google Fotos não instalado"
+                else ->
+                    "$confirmedCount de ${allMedia.size} confirmadas • " +
+                        "$unverifiedCount $unverifiedLabel • Google Fotos não instalado"
             }
+            unverifiedCount == 0 -> "$allConfirmedLabel na conta $account"
+            confirmedCount == 0 -> "$unverifiedCount $unverifiedLabel • $account"
+            else ->
+                "$confirmedCount de ${allMedia.size} confirmadas • " +
+                    "$unverifiedCount $unverifiedLabel • $account"
         }
-        binding.syncNow.isVisible = snapshot != null && unsyncedCount > 0
+        binding.syncNote.isVisible = snapshot != null && allMedia.isNotEmpty()
+        binding.syncNow.isVisible = snapshot != null && unverifiedCount > 0
         binding.connectGoogle.isVisible =
             snapshot != null && allMedia.isNotEmpty() && snapshot.googlePhotosInstalled
         binding.connectGoogle.setText(
@@ -2333,13 +2346,13 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun unsyncedMediaFiles(): List<IndexedFile> {
+    private fun unverifiedMediaFiles(): List<IndexedFile> {
         val snapshot = syncSnapshot ?: return emptyList()
         val activeIndex = index ?: return emptyList()
         return activeIndex.files.filter { file ->
             Gallery.isVisibleInGallery(file) &&
                 googlePhotosSync.isMedia(file) &&
-                snapshot.stateFor(file) == GooglePhotosSync.State.UNSYNCED
+                snapshot.stateFor(file) == GooglePhotosSync.State.UNVERIFIED
         }
     }
 
@@ -2392,16 +2405,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun syncAllUnsynced() {
+    private fun syncPendingMedia() {
         if (!permissionGranted) return
         val snapshot = syncSnapshot
         if (snapshot == null) {
             toast("Aguarde a indexação dos arquivos.")
             return
         }
-        val files = unsyncedMediaFiles()
+        val files = unverifiedMediaFiles()
         if (files.isEmpty()) {
-            toast("Nada para sincronizar: tudo já está em dia.")
+            toast("Nada pendente: todas as mídias já foram confirmadas.")
             updateSyncUi()
             return
         }

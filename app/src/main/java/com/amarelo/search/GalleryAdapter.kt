@@ -18,8 +18,11 @@ import com.amarelo.search.databinding.ItemGalleryHeaderBinding
 /**
  * Mosaico usado pela galeria unificada. Os cabeçalhos de data ocupam a linha inteira,
  * enquanto os cartões recebem larguras e alturas variadas de [MosaicLayoutManager], com
- * miniaturas quadradas, verticais e horizontais. A seleção nunca altera dimensões, margens
- * ou elevação: apenas o contorno e a marca de seleção mudam, então nada se desloca.
+ * miniaturas quadradas, verticais e horizontais. Os cartões não têm margem, cantos
+ * arredondados, contorno nem sombra: as miniaturas formam um mosaico contínuo.
+ *
+ * A seleção nunca altera dimensões, margens ou elevação: apenas o fundo e a marca de
+ * seleção mudam, então nada se desloca.
  */
 class GalleryAdapter(
     private val onClick: (UiItem) -> Unit,
@@ -197,7 +200,7 @@ class GalleryAdapter(
             binding.thumb.tag = null
             binding.icon.visibility = View.VISIBLE
             binding.icon.setColorFilter(accentColor)
-            binding.thumbFrame.background = mosaicBackground(accentColor, context)
+            binding.thumbFrame.background = mosaicBackground(accentColor)
 
             val isVideo = item.category == FileCategory.VIDEOS || FileTypes.isVideo(item.name)
             val isImage = !isVideo && (item.category == FileCategory.IMAGES ||
@@ -242,11 +245,8 @@ class GalleryAdapter(
             val context = binding.root.context
             val selected = selectionMode && selectedKeys.contains(item.key)
 
-            binding.card.strokeColor = if (selected) {
-                ContextCompat.getColor(context, R.color.amarelo_dark)
-            } else {
-                ColorUtils.setAlphaComponent(accentColor, 0x66)
-            }
+            // O cartão é retangular e sem contorno/sombra para não abrir espaços entre as
+            // miniaturas. A seleção usa apenas o fundo e a marca de seleção.
             binding.card.setCardBackgroundColor(
                 ContextCompat.getColor(
                     context,
@@ -276,8 +276,13 @@ class GalleryAdapter(
             val item = boundItem ?: return
             val context = binding.root.context
             val file = item.file
-            val state = file?.let { syncSnapshot?.stateFor(it) }
-            if (state == null || state == GooglePhotosSync.State.NOT_APPLICABLE) {
+            val snapshot = syncSnapshot
+            val state = file?.let { snapshot?.stateFor(it) }
+            if (snapshot == null || state == null ||
+                state == GooglePhotosSync.State.NOT_APPLICABLE ||
+                !snapshot.googlePhotosInstalled ||
+                snapshot.connectedAccount == null
+            ) {
                 binding.syncBadge.visibility = View.GONE
                 return
             }
@@ -289,8 +294,8 @@ class GalleryAdapter(
                         ContextCompat.getColor(context, R.color.success)
                     )
                 }
-                GooglePhotosSync.State.UNSYNCED -> {
-                    binding.syncBadge.text = "Não sincronizado"
+                GooglePhotosSync.State.UNVERIFIED -> {
+                    binding.syncBadge.text = "Não verificado"
                     binding.syncBadge.backgroundTintList = ColorStateList.valueOf(
                         ContextCompat.getColor(context, R.color.ink_faint)
                     )
@@ -311,19 +316,14 @@ class GalleryAdapter(
             }
         }
 
-        private fun mosaicBackground(accent: Int, context: Context): GradientDrawable {
+        private fun mosaicBackground(accent: Int): GradientDrawable {
             val start = ColorUtils.blendARGB(accent, Color.WHITE, 0.82f)
             val center = ColorUtils.blendARGB(accent, Color.WHITE, 0.93f)
             return GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(start, center, Color.WHITE)
-            ).apply {
-                cornerRadius = dp(context, 16f).toFloat()
-            }
+            )
         }
-
-        private fun dp(context: Context, value: Float): Int =
-            (value * context.resources.displayMetrics.density).toInt()
     }
 
     companion object {

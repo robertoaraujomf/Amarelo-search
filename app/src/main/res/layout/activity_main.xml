@@ -191,39 +191,6 @@
                         android:textSize="11.5sp"
                         app:chipMinHeight="34dp"
                         app:ensureMinTouchTargetSize="false" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipDocuments"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checkable="true"
-                        android:text="@string/gallery_documents"
-                        android:textSize="11.5sp"
-                        app:chipMinHeight="34dp"
-                        app:ensureMinTouchTargetSize="false" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipAudio"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checkable="true"
-                        android:text="@string/gallery_audio"
-                        android:textSize="11.5sp"
-                        app:chipMinHeight="34dp"
-                        app:ensureMinTouchTargetSize="false" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipOther"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checkable="true"
-                        android:text="@string/gallery_other"
-                        android:textSize="11.5sp"
-                        app:chipMinHeight="34dp"
-                        app:ensureMinTouchTargetSize="false" />
                 </com.google.android.material.chip.ChipGroup>
 
                 </LinearLayout>
@@ -305,6 +272,16 @@
                         app:iconPadding="5dp"
                         app:iconTint="@color/ink" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/syncNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/sync_note"
+                    android:textColor="@color/ink_faint"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout

@@ -12,26 +12,32 @@ import java.util.Locale
  * O que este app faz, sem acesso à internet:
  *  - conecta-se a uma conta Google do aparelho (escolhida no seletor do sistema);
  *  - verifica se o app Google Fotos está instalado;
- *  - mantém, por conta Google, o registro dos arquivos da galeria já entregues ao Google
- *    Fotos pelo botão "Sincronizar agora" (armazenado localmente no aparelho).
- *
- * Assim cada foto/vídeo mostra "Sincronizado" ou "Não sincronizado" sem inventar um
- * estado de backup que o sistema não fornece.
+ *  - para cada mídia, verifica se aquele arquivo exato (caminho, tamanho e modificação)
+ *    já foi entregue ao Google Fotos pela conta conectada, usando um registro local;
+ *  - quando não há confirmação, mostra "Não verificado" em vez de afirmar "Não
+ *    sincronizado". Assim o app nunca diz que algo não está no Google Fotos sem ter
+ *    pesquisado o que é possível pesquisar no próprio aparelho.
  */
 class GooglePhotosSync(private val context: Context) {
 
-    enum class State { SYNCED, UNSYNCED, NOT_APPLICABLE }
+    enum class State { SYNCED, UNVERIFIED, NOT_APPLICABLE }
 
     data class Snapshot(
         val googlePhotosInstalled: Boolean,
         val connectedAccount: String?,
         val markedSynced: Set<String>
     ) {
+        /**
+         * Confirma o estado de um item específico. Só retorna SYNCED quando há uma conta
+         * conectada e o registro local contém a impressão digital exata deste arquivo;
+         * qualquer outra situação (sem conta, nunca entregue ou arquivo alterado) fica
+         * como UNVERIFIED, nunca como "não sincronizado".
+         */
         fun stateFor(file: IndexedFile): State {
             if (!isMedia(file)) return State.NOT_APPLICABLE
-            if (!googlePhotosInstalled) return State.UNSYNCED
+            if (connectedAccount == null) return State.UNVERIFIED
             if (markedSynced.contains(fingerprint(file))) return State.SYNCED
-            return State.UNSYNCED
+            return State.UNVERIFIED
         }
     }
 
@@ -75,8 +81,11 @@ class GooglePhotosSync(private val context: Context) {
     fun buildSnapshot(): Snapshot {
         val installed = isGooglePhotosInstalled()
         val account = connectedAccount()
-        val key = if (account == null) KEY_SYNCED else syncedKey(account)
-        val marked = prefs.getStringSet(key, emptySet())?.toSet().orEmpty()
+        val marked = if (account == null) {
+            emptySet()
+        } else {
+            prefs.getStringSet(syncedKey(account), emptySet())?.toSet().orEmpty()
+        }
         return Snapshot(
             googlePhotosInstalled = installed,
             connectedAccount = account,
@@ -86,8 +95,8 @@ class GooglePhotosSync(private val context: Context) {
 
     /** Marca os arquivos entregues ao Google Fotos na conta conectada. */
     fun markSynced(files: List<IndexedFile>): Set<String> {
-        val account = connectedAccount()
-        val key = if (account == null) KEY_SYNCED else syncedKey(account)
+        val account = connectedAccount() ?: return emptySet()
+        val key = syncedKey(account)
         val updated = (prefs.getStringSet(key, emptySet()) ?: emptySet())
             .toMutableSet()
         files.forEach { file -> updated.add(fingerprint(file)) }

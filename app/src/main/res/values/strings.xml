@@ -4,19 +4,17 @@
     <string name="app_subtitle">Gerenciador de arquivos</string>
     <string name="optimize_tree">Otimizar árvore de arquivos</string>
     <string name="gallery_mode">Exibir como galeria</string>
-    <string name="gallery_hint">Reúne imagens, vídeos, áudios, documentos e outros arquivos recebidos ou baixados, por data e origem.</string>
+    <string name="gallery_hint">Galeria somente de mídias: fotos, vídeos, GIFs e figurinhas recebidos ou baixados, agrupados por data e origem.</string>
     <string name="gallery_all">Todos</string>
     <string name="gallery_images">Imagens</string>
     <string name="gallery_videos">Vídeos</string>
-    <string name="gallery_documents">Documentos</string>
-    <string name="gallery_audio">Áudios</string>
-    <string name="gallery_other">Outros</string>
     <string name="select_stickers">Selecionar figurinhas</string>
     <string name="select_gifs">Selecionar gifs</string>
     <string name="select_gifs_stickers">Selecionar gifs e figurinhas</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="select_all_day">Selecionar todos</string>
     <string name="sync_now">Sincronizar agora</string>
+    <string name="sync_note">O Android não informa o backup do Google Fotos. “Sincronizado” = arquivo já entregue ao Google Fotos nesta conta; “Não verificado” = ainda sem confirmação local.</string>
     <string name="connect_google_account">Conectar conta</string>
     <string name="switch_google_account">Trocar conta</string>
     <string name="google_account_prompt">Escolha a conta Google para sincronizar com o Google Fotos</string>

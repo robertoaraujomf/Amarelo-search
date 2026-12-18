@@ -1,10 +1,11 @@
 package com.amarelo.search
 
 /**
- * One row of the unified gallery: either a day header or a file card.
+ * One row of the unified gallery: either a day header or a media card.
  *
- * The gallery flattens every user file found by the scanner into a single chronological
- * view. It never copies files; each card points to the real path, and the origin is
+ * The gallery flattens every photo, video, GIF and sticker found by the scanner into a
+ * single chronological view. Documents, audio and other files stay only in the optimized
+ * tree. It never copies files; each card points to the real path, and the origin is
  * inferred from the app folder where the file was received or downloaded.
  */
 sealed class GalleryRow {
@@ -39,9 +40,11 @@ object Gallery {
     private var cachedEntries: List<GalleryRow.Entry> = emptyList()
 
     /**
-     * Builds the unified gallery, newest receipt date first, grouped by day. Files from
-     * WhatsApp, Telegram, Downloads, Bluetooth and other origins share the same view so
-     * the user does not need to walk through Android's folder tree.
+     * Builds the unified media gallery, newest receipt date first, grouped by day.
+     * Only photos, videos, GIFs and stickers are included; documents, audio and other
+     * files never appear here. Media from WhatsApp, Telegram, Downloads, Bluetooth and
+     * other origins share the same view so the user does not need to walk through
+     * Android's folder tree.
      */
     fun build(
         files: List<IndexedFile>,
@@ -78,7 +81,7 @@ object Gallery {
                 .take(2)
             val subtitle = buildString {
                 append(dayEntries.size).append(' ')
-                append(FileTypes.plural(dayEntries.size, "arquivo", "arquivos"))
+                append(FileTypes.plural(dayEntries.size, "mídia", "mídias"))
                 append(" • ")
                 append(FileTypes.formatSize(dayEntries.sumOf { it.item.size }))
                 if (origins.isNotEmpty()) {
@@ -150,7 +153,17 @@ object Gallery {
         return entries
     }
 
+    /**
+     * Gallery visibility is restricted to media: images (including GIFs and WebP
+     * stickers), videos and GIFs saved as short videos. Documents, audio and other
+     * content remain available only in the optimized tree.
+     */
     fun isVisibleInGallery(file: IndexedFile): Boolean {
+        val media = file.category == FileCategory.IMAGES ||
+            file.category == FileCategory.VIDEOS ||
+            FileTypes.isImage(file.name) ||
+            FileTypes.isVideo(file.name)
+        if (!media) return false
         return if (file.category == FileCategory.OTHER) {
             ContentFilter.isUserOtherContent(file.path, file.name)
         } else {
