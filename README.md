@@ -32,22 +32,9 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
 - **Selecionar tudo / Selecionar todos**: a galeria tem a caixa **Selecionar
   tudo** para todos os arquivos exibidos e cada grupo de data tem **Selecionar
   todos**. O estado acompanha a seleção normal (toque longo) e o modo de ação.
-- **Sincronização com o Google Fotos**: o app pode se conectar a uma conta
-  Google do aparelho (escolhida no seletor do sistema). Para **cada mídia**, o
-  app pesquisa se aquele arquivo exato (caminho, tamanho e data de modificação)
-  já foi entregue ao Google Fotos nessa conta, por meio de um registro local
-  por conta. Só nesse caso mostra o selo **Sincronizado**; quando não há essa
-  confirmação, mostra **Não verificado** — nunca “Não sincronizado”. O botão
-  **Sincronizar agora** envia todas as mídias não verificadas para o Google
-  Fotos; se ainda não houver conta conectada, o app pede a conta e depois
-  sincroniza. O Android não oferece uma API pública para consultar o estado
-  interno de backup/upload do Google Fotos nem listar a biblioteca da conta,
-  então o app não consulta a nuvem e explica essa limitação no próprio resumo
-  da galeria. O app não tem permissão de internet.
 - **Exclusão local**: excluir no Amarelo Search apaga apenas o arquivo do
-  armazenamento do aparelho; fotos e vídeos já sincronizados continuam no
-  Google Fotos, porque o app nunca apaga nada na conta Google. Os diálogos de
-  exclusão avisam isso.
+  armazenamento do aparelho. Os diálogos de exclusão avisam que a ação é
+  definitiva e não pode ser desfeita.
 - **GIFs e figurinhas do WhatsApp**: o app reconhece GIFs salvos como vídeo
   (`.mp4` em *WhatsApp Animated Gifs* ou com prefixo `GIF-`) e figurinhas
   salvas como imagem (`.webp`/`.tgs` com prefixo `STK-` ou em pastas de
@@ -81,10 +68,10 @@ armazenamento por tipo de conteúdo, sem copiar nem duplicar arquivos.
   logs) são ocultados dela, mas continuam visíveis e intactos na árvore real.
 - Cada arquivo mostra de qual pasta do armazenamento original ele veio.
 - Toda listagem de arquivos e pastas fica em **ordem alfabética** (A–Z).
-- Na pasta **Imagens**, o botão **Selecionar imagens que não são fotos** analisa
-  o conteúdo no próprio aparelho e, como filtro, deixa visíveis apenas capturas
-  de tela, memes, figurinhas, documentos digitalizados, gráficos, logos e
-  imagens semelhantes.
+- Na pasta **Imagens** e na **galeria**, o botão **Selecionar imagens que não são
+  fotos** analisa o conteúdo no próprio aparelho e, como filtro, deixa visíveis
+  apenas capturas de tela, memes, figurinhas, documentos digitalizados, gráficos,
+  logos e imagens semelhantes.
 - Ainda na pasta **Imagens**, o botão **Excluir arquivos webp** apaga
   definitivamente todos os arquivos `.webp` do armazenamento original (e das
   duas árvores), após uma confirmação com quantidade e tamanho total.
@@ -112,7 +99,7 @@ Requisitos: JDK 17 e Android SDK 34.
 ```
 
 Os APKs ficam em `app/build/outputs/apk/`. A versão pronta para instalar é
-copiada para `dist/AmareloSearch-1.8.0.apk` e anexada à tag `v1.8.0`.
+copiada para `dist/AmareloSearch-1.9.0.apk` e anexada à tag `v1.9.0`.
 
 ## Estrutura
 
@@ -124,10 +111,6 @@ copiada para `dist/AmareloSearch-1.8.0.apk` e anexada à tag `v1.8.0`.
   quadradas, verticais e horizontais.
 - `AmareloDocumentsProvider` — provedor SAF que torna o app uma fonte navegável
   no seletor de arquivos do Android.
-- `GooglePhotosSync` — conexão com a conta Google do aparelho, verificação de
-  presença do Google Fotos e registro local, por conta, que confirma quais
-  arquivos exatos já foram entregues ao Google Fotos (os demais ficam como
-  “Não verificado”, nunca “Não sincronizado”).
 - `ViewerActivity` — visualizador de fotos, vídeos, áudios, PDFs e textos.
 - `ContentFilter` — decide o que é conteúdo do usuário e o que é estado de
   sistema/apps.

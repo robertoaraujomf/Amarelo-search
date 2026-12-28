@@ -1,7 +1,6 @@
 package com.amarelo.search
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
@@ -33,7 +32,6 @@ class GalleryAdapter(
     var selectionMode: Boolean = false
         private set
     private var selectedKeys: Set<String> = emptySet()
-    private var syncSnapshot: GooglePhotosSync.Snapshot? = null
 
     fun isHeaderAt(position: Int): Boolean =
         position in 0 until itemCount && getItemViewType(position) == TYPE_HEADER
@@ -44,38 +42,34 @@ class GalleryAdapter(
     }
 
     fun updateSelection(mode: Boolean, keys: Set<String>) {
-        if (selectionMode == mode && selectedKeys == keys) return
+        // Guarda uma cópia: a Activity muta o próprio conjunto antes de chamar
+        // updateSelection, então manter a mesma referência faria a comparação abaixo
+        // achar que nada mudou e pular a atualização visual dos cartões.
+        val newKeys = keys.toSet()
+        if (selectionMode == mode && selectedKeys == newKeys) return
         val oldMode = selectionMode
         val oldKeys = selectedKeys
         selectionMode = mode
-        selectedKeys = keys
+        selectedKeys = newKeys
         for (position in 0 until itemCount) {
             when (val row = getItem(position)) {
                 is GalleryRow.Header -> {
                     val before = oldMode && row.entryKeys.isNotEmpty() &&
                         row.entryKeys.all { oldKeys.contains(it) }
                     val after = mode && row.entryKeys.isNotEmpty() &&
-                        row.entryKeys.all { keys.contains(it) }
+                        row.entryKeys.all { newKeys.contains(it) }
                     if (before != after) {
                         notifyItemChanged(position, PAYLOAD_SELECTION)
                     }
                 }
                 is GalleryRow.Entry -> {
                     val before = oldMode && oldKeys.contains(row.item.key)
-                    val after = mode && keys.contains(row.item.key)
+                    val after = mode && newKeys.contains(row.item.key)
                     if (oldMode != mode || before != after) {
                         notifyItemChanged(position, PAYLOAD_SELECTION)
                     }
                 }
             }
-        }
-    }
-
-    fun updateSyncSnapshot(snapshot: GooglePhotosSync.Snapshot?) {
-        if (syncSnapshot == snapshot) return
-        syncSnapshot = snapshot
-        if (itemCount > 0) {
-            notifyItemRangeChanged(0, itemCount, PAYLOAD_SYNC)
         }
     }
 
@@ -104,22 +98,14 @@ class GalleryAdapter(
             bindFull(holder, position)
             return
         }
-        var selection = false
-        var sync = false
-        for (payload in payloads) {
-            if (payload == PAYLOAD_SELECTION) selection = true
-            if (payload == PAYLOAD_SYNC) sync = true
-        }
-        if (!selection && !sync) {
+        val selection = payloads.any { it == PAYLOAD_SELECTION }
+        if (!selection) {
             bindFull(holder, position)
             return
         }
         when (holder) {
-            is HeaderHolder -> if (selection) holder.bindSelection()
-            is EntryHolder -> {
-                if (selection) holder.bindSelection()
-                if (sync) holder.bindSync()
-            }
+            is HeaderHolder -> holder.bindSelection()
+            is EntryHolder -> holder.bindSelection()
         }
     }
 
@@ -237,7 +223,6 @@ class GalleryAdapter(
             }
 
             bindSelection()
-            bindSync()
         }
 
         fun bindSelection() {
@@ -272,40 +257,6 @@ class GalleryAdapter(
             }
         }
 
-        fun bindSync() {
-            val item = boundItem ?: return
-            val context = binding.root.context
-            val file = item.file
-            val snapshot = syncSnapshot
-            val state = file?.let { snapshot?.stateFor(it) }
-            if (snapshot == null || state == null ||
-                state == GooglePhotosSync.State.NOT_APPLICABLE ||
-                !snapshot.googlePhotosInstalled ||
-                snapshot.connectedAccount == null
-            ) {
-                binding.syncBadge.visibility = View.GONE
-                return
-            }
-            binding.syncBadge.visibility = View.VISIBLE
-            when (state) {
-                GooglePhotosSync.State.SYNCED -> {
-                    binding.syncBadge.text = "Sincronizado"
-                    binding.syncBadge.backgroundTintList = ColorStateList.valueOf(
-                        ContextCompat.getColor(context, R.color.success)
-                    )
-                }
-                GooglePhotosSync.State.UNVERIFIED -> {
-                    binding.syncBadge.text = "Não verificado"
-                    binding.syncBadge.backgroundTintList = ColorStateList.valueOf(
-                        ContextCompat.getColor(context, R.color.ink_faint)
-                    )
-                }
-                GooglePhotosSync.State.NOT_APPLICABLE -> {
-                    binding.syncBadge.visibility = View.GONE
-                }
-            }
-        }
-
         private fun accentFor(item: UiItem, context: Context): Int {
             return when (item.category) {
                 FileCategory.IMAGES -> ContextCompat.getColor(context, R.color.accent_image)
@@ -330,7 +281,6 @@ class GalleryAdapter(
         const val TYPE_HEADER = 0
         const val TYPE_ENTRY = 1
         const val PAYLOAD_SELECTION = "selection"
-        const val PAYLOAD_SYNC = "sync"
 
         fun aspectRatioFor(row: GalleryRow.Entry): Float {
             val seed = (row.key.hashCode() and 0x7fffffff) % 8

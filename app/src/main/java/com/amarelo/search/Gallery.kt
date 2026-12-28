@@ -37,6 +37,7 @@ object Gallery {
     private var cachedCategory: FileCategory? = null
     private var cachedOrigin: String? = null
     private var cachedGifsAndStickers = false
+    private var cachedNonPhotoPaths: Set<String>? = null
     private var cachedEntries: List<GalleryRow.Entry> = emptyList()
 
     /**
@@ -51,10 +52,17 @@ object Gallery {
         query: String,
         categoryFilter: FileCategory?,
         originFilter: String? = null,
-        gifsAndStickersOnly: Boolean = false
+        gifsAndStickersOnly: Boolean = false,
+        nonPhotoOnlyPaths: Set<String>? = null
     ): List<GalleryRow> {
         val normalizedQuery = query.trim().lowercase(java.util.Locale.getDefault())
-        val entries = baseEntries(files, categoryFilter, originFilter, gifsAndStickersOnly)
+        val entries = baseEntries(
+            files,
+            categoryFilter,
+            originFilter,
+            gifsAndStickersOnly,
+            nonPhotoOnlyPaths
+        )
             .asSequence()
             .filter { entry ->
                 normalizedQuery.isEmpty() ||
@@ -127,12 +135,14 @@ object Gallery {
         files: List<IndexedFile>,
         categoryFilter: FileCategory?,
         originFilter: String?,
-        gifsAndStickersOnly: Boolean
+        gifsAndStickersOnly: Boolean,
+        nonPhotoOnlyPaths: Set<String>?
     ): List<GalleryRow.Entry> {
         if (files === cachedFiles &&
             categoryFilter == cachedCategory &&
             originFilter == cachedOrigin &&
-            gifsAndStickersOnly == cachedGifsAndStickers
+            gifsAndStickersOnly == cachedGifsAndStickers &&
+            nonPhotoOnlyPaths == cachedNonPhotoPaths
         ) {
             return cachedEntries
         }
@@ -142,6 +152,9 @@ object Gallery {
             .filter { file ->
                 !gifsAndStickersOnly || FileTypes.isGifOrSticker(file.path, file.name)
             }
+            .filter { file ->
+                nonPhotoOnlyPaths == null || nonPhotoOnlyPaths.contains(file.path)
+            }
             .map { file -> toEntry(file) }
             .filter { entry -> originFilter == null || entry.originKey == originFilter }
             .toList()
@@ -149,6 +162,7 @@ object Gallery {
         cachedCategory = categoryFilter
         cachedOrigin = originFilter
         cachedGifsAndStickers = gifsAndStickersOnly
+        cachedNonPhotoPaths = nonPhotoOnlyPaths
         cachedEntries = entries
         return entries
     }

@@ -81,7 +81,7 @@ class MosaicLayoutManager(
     }
 
     override fun onItemsUpdated(recyclerView: RecyclerView, positionStart: Int, itemCount: Int) {
-        // Atualizações de conteúdo (seleção, selo de sincronização) mantêm a geometria,
+        // Atualizações de conteúdo (seleção) mantêm a geometria,
         // mas os holders ainda precisam receber os payloads.
         contentDirty = true
     }

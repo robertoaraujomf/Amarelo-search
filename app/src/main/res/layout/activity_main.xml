@@ -30,63 +30,64 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingStart="@dimen/screen_padding"
-            android:paddingTop="10dp"
-            android:paddingEnd="@dimen/screen_padding">
+            android:paddingTop="2dp"
+            android:paddingEnd="@dimen/screen_padding"
+            android:paddingBottom="2dp">
 
-            <com.google.android.material.card.MaterialCardView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="@color/paper"
-                app:cardCornerRadius="@dimen/card_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/line"
-                app:strokeWidth="1dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <HorizontalScrollView
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingStart="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="14dp"
-                    android:paddingBottom="10dp">
+                    android:layout_weight="1"
+                    android:scrollbars="none">
 
-                    <com.google.android.material.checkbox.MaterialCheckBox
-                        android:id="@+id/checkOptimize"
-                        style="@style/Widget.Amarelo.CheckBox"
-                        android:layout_width="match_parent"
+                    <LinearLayout
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minHeight="44dp"
-                        android:text="@string/optimize_tree" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="2dp"
-                        android:layout_marginTop="-2dp"
-                        android:text="@string/optimize_hint"
-                        android:textColor="@color/ink_soft"
-                        android:textSize="12sp" />
+                        <com.google.android.material.checkbox.MaterialCheckBox
+                            android:id="@+id/checkOptimize"
+                            style="@style/Widget.Amarelo.CheckBox"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="0dp"
+                            android:minHeight="36dp"
+                            android:text="@string/optimize_tree"
+                            android:textSize="13sp" />
 
-                    <com.google.android.material.checkbox.MaterialCheckBox
-                        android:id="@+id/checkGallery"
-                        style="@style/Widget.Amarelo.CheckBox"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:minHeight="44dp"
-                        android:text="@string/gallery_mode" />
+                        <com.google.android.material.checkbox.MaterialCheckBox
+                            android:id="@+id/checkGallery"
+                            style="@style/Widget.Amarelo.CheckBox"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:minWidth="0dp"
+                            android:minHeight="36dp"
+                            android:text="@string/gallery_mode"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </HorizontalScrollView>
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="2dp"
-                        android:layout_marginTop="-4dp"
-                        android:text="@string/gallery_hint"
-                        android:textColor="@color/ink_soft"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                <ImageView
+                    android:id="@+id/modeInfo"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/modes_info_title"
+                    android:focusable="true"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_info"
+                    android:tint="@color/ink_soft" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -108,20 +109,21 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="8dp" />
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp" />
                 </HorizontalScrollView>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/originFilter"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
+                    android:layout_height="30dp"
                     android:layout_marginStart="6dp"
                     android:backgroundTint="@color/paper"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:minWidth="0dp"
+                    android:minHeight="30dp"
                     android:paddingStart="10dp"
                     android:paddingEnd="10dp"
                     android:text="Origem: todas"
@@ -129,7 +131,7 @@
                     android:textColor="@color/ink"
                     android:textSize="11sp"
                     android:visibility="gone"
-                    app:cornerRadius="16dp"
+                    app:cornerRadius="15dp"
                     app:strokeColor="@color/line" />
             </LinearLayout>
 
@@ -137,7 +139,7 @@
                 android:id="@+id/galleryFilters"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="2dp"
                 android:fillViewport="false"
                 android:scrollbars="none"
                 android:visibility="gone">
@@ -148,279 +150,236 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/galleryTypeGroup"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:checkedChip="@id/chipAll"
-                    app:chipSpacingHorizontal="4dp"
-                    app:selectionRequired="true"
-                    app:singleLine="true"
-                    app:singleSelection="true">
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipAll"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/galleryTypeGroup"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:checkable="true"
-                        android:checked="true"
-                        android:text="@string/gallery_all"
-                        android:textSize="11.5sp"
-                        app:chipMinHeight="34dp"
-                        app:ensureMinTouchTargetSize="false" />
+                        app:checkedChip="@id/chipAll"
+                        app:chipSpacingHorizontal="4dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true">
 
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipImages"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipAll"
+                            style="@style/Widget.MaterialComponents.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:checked="true"
+                            android:text="@string/gallery_all"
+                            android:textSize="11.5sp"
+                            app:chipMinHeight="30dp"
+                            app:ensureMinTouchTargetSize="false" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipImages"
+                            style="@style/Widget.MaterialComponents.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:text="@string/gallery_images"
+                            android:textSize="11.5sp"
+                            app:chipMinHeight="30dp"
+                            app:ensureMinTouchTargetSize="false" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipVideos"
+                            style="@style/Widget.MaterialComponents.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:text="@string/gallery_videos"
+                            android:textSize="11.5sp"
+                            app:chipMinHeight="30dp"
+                            app:ensureMinTouchTargetSize="false" />
+                    </com.google.android.material.chip.ChipGroup>
+
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/checkSelectAll"
+                        style="@style/Widget.Amarelo.CheckBox"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:checkable="true"
-                        android:text="@string/gallery_images"
-                        android:textSize="11.5sp"
-                        app:chipMinHeight="34dp"
-                        app:ensureMinTouchTargetSize="false" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipVideos"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checkable="true"
-                        android:text="@string/gallery_videos"
-                        android:textSize="11.5sp"
-                        app:chipMinHeight="34dp"
-                        app:ensureMinTouchTargetSize="false" />
-                </com.google.android.material.chip.ChipGroup>
+                        android:layout_marginStart="6dp"
+                        android:minWidth="0dp"
+                        android:minHeight="32dp"
+                        android:singleLine="true"
+                        android:text="@string/select_all"
+                        android:textSize="12.5sp"
+                        android:visibility="gone" />
 
                 </LinearLayout>
             </HorizontalScrollView>
 
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/checkSelectAll"
-                style="@style/Widget.Amarelo.CheckBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
-                android:minHeight="36dp"
-                android:text="@string/select_all"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/gallerySyncBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="6dp"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/syncSummary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/ink_soft"
-                    android:textSize="11.5sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical|end"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/connectGoogle"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:backgroundTint="@color/paper"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minHeight="38dp"
-                        android:minWidth="0dp"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:text="@string/connect_google_account"
-                        android:textAllCaps="false"
-                        android:textColor="@color/ink"
-                        android:textSize="12sp"
-                        android:visibility="gone"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/line" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/syncNow"
-                        style="@style/Widget.MaterialComponents.Button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:backgroundTint="@color/amarelo"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minHeight="38dp"
-                        android:minWidth="0dp"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:text="@string/sync_now"
-                        android:textAllCaps="false"
-                        android:textColor="@color/ink"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_refresh"
-                        app:iconGravity="textStart"
-                        app:iconPadding="5dp"
-                        app:iconTint="@color/ink" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/syncNote"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/sync_note"
-                    android:textColor="@color/ink_faint"
-                    android:textSize="10sp"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <LinearLayout
+            <HorizontalScrollView
                 android:id="@+id/imageTools"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:orientation="vertical"
+                android:layout_marginBottom="2dp"
+                android:scrollbars="none"
                 android:visibility="gone">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/selectNonPhotos"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
+                <LinearLayout
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:backgroundTint="@color/paper"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="42dp"
-                    android:text="@string/select_non_photos"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_auto_select"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/amarelo_dark"
-                    app:strokeColor="@color/line" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/selectStickers"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/paper"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="42dp"
-                    android:text="@string/select_stickers"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:visibility="gone"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_auto_select"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/amarelo_dark"
-                    app:strokeColor="@color/line" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selectNonPhotos"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="@color/paper"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/select_non_photos"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ink"
+                        android:textSize="11.5sp"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_auto_select"
+                        app:iconGravity="textStart"
+                        app:iconPadding="5dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/amarelo_dark"
+                        app:strokeColor="@color/line" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/deleteWebp"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/paper"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="42dp"
-                    android:text="@string/delete_webp"
-                    android:textAllCaps="false"
-                    android:textColor="@color/danger"
-                    android:textSize="12sp"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_delete"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/danger"
-                    app:strokeColor="@color/line" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selectStickers"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="@color/paper"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/select_stickers"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ink"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_auto_select"
+                        app:iconGravity="textStart"
+                        app:iconPadding="5dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/amarelo_dark"
+                        app:strokeColor="@color/line" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/selectGifs"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/paper"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="42dp"
-                    android:text="@string/select_gifs"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:visibility="gone"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_auto_select"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/amarelo_dark"
-                    app:strokeColor="@color/line" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/deleteWebp"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="@color/paper"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/delete_webp"
+                        android:textAllCaps="false"
+                        android:textColor="@color/danger"
+                        android:textSize="11.5sp"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_delete"
+                        app:iconGravity="textStart"
+                        app:iconPadding="5dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/danger"
+                        app:strokeColor="@color/line" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/deleteOpus"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/paper"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="42dp"
-                    android:text="@string/delete_opus"
-                    android:textAllCaps="false"
-                    android:textColor="@color/danger"
-                    android:textSize="12sp"
-                    android:visibility="gone"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_delete"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/danger"
-                    app:strokeColor="@color/line" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selectGifs"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="@color/paper"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/select_gifs"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ink"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_auto_select"
+                        app:iconGravity="textStart"
+                        app:iconPadding="5dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/amarelo_dark"
+                        app:strokeColor="@color/line" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/selectGifsStickers"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/paper"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minHeight="42dp"
-                    android:text="@string/select_gifs_stickers"
-                    android:textAllCaps="false"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:visibility="gone"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_auto_select"
-                    app:iconGravity="textStart"
-                    app:iconPadding="6dp"
-                    app:iconTint="@color/amarelo_dark"
-                    app:strokeColor="@color/line" />
-            </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/deleteOpus"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="@color/paper"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/delete_opus"
+                        android:textAllCaps="false"
+                        android:textColor="@color/danger"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_delete"
+                        app:iconGravity="textStart"
+                        app:iconPadding="5dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/danger"
+                        app:strokeColor="@color/line" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selectGifsStickers"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:backgroundTint="@color/paper"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="34dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/select_gifs_stickers"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ink"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        app:cornerRadius="12dp"
+                        app:icon="@drawable/ic_auto_select"
+                        app:iconGravity="textStart"
+                        app:iconPadding="5dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/amarelo_dark"
+                        app:strokeColor="@color/line" />
+                </LinearLayout>
+            </HorizontalScrollView>
         </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
